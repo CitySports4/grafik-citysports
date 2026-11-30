@@ -192,15 +192,21 @@ export function hasGroupCapacity(group: KidsClassGroup, occupancy: Map<string, n
 // przechowywane osobno, tylko wynikają wprost z dnia tygodnia grupy.
 // Dni bez zajęć dla dzieci (święta, ferie zimowe) — nie da się na nie umówić
 // zajęć próbnych ani ich wybrać w formularzu.
-export const NO_CLASS_DATES: ReadonlySet<string> = new Set([
-  "2026-12-24",
-  "2026-12-28",
-  "2026-12-31",
-  ...Array.from({ length: 14 }, (_, i) => {
-    const d = new Date(2027, 0, 18 + i);
-    return toDateKeyLocal(d);
-  }),
-]);
+export const NO_CLASS_DATES: ReadonlySet<string> = new Set(
+  // Przerwa świąteczna 21.12.2026 – 03.01.2027 oraz ferie zimowe 18–31.01.2027.
+  [
+    [new Date(2026, 11, 21), new Date(2027, 0, 3)],
+    [new Date(2027, 0, 18), new Date(2027, 0, 31)],
+  ].flatMap(([from, to]) => {
+    const out: string[] = [];
+    const d = new Date(from);
+    while (d <= to) {
+      out.push(toDateKeyLocal(d));
+      d.setDate(d.getDate() + 1);
+    }
+    return out;
+  })
+);
 
 export function sessionDatesInMonth(weekday: number, year: number, month: number): string[] {
   const dates: string[] = [];
