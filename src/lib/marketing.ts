@@ -281,10 +281,17 @@ export function contentTaskPlan(kind: ContentTaskKind, format: string): ContentT
   if (kind === "film") {
     return [{ key: "nagrac_opublikowac", title: "Nagrać i opublikować", who: "recorder", offset: 0, dueKind: "w_dniu" }];
   }
+  // Animacja i zdjęcie/grafika: przygotowanie + osobne zadanie "Opublikować" w dniu publikacji (jak rolka).
   if (kind === "animacja") {
-    return [{ key: "animacja", title: "Przygotować animację", who: "maker", offset: -2, dueKind: "do" }];
+    return [
+      { key: "animacja", title: "Przygotować animację", who: "maker", offset: -2, dueKind: "do" },
+      { key: "opublikowac", title: "Opublikować", who: "publisher", offset: 0, dueKind: "w_dniu" },
+    ];
   }
-  return [{ key: "przygotowac", title: "Przygotować zdjęcie/grafikę", who: "maker", offset: -2, dueKind: "do" }];
+  return [
+    { key: "przygotowac", title: "Przygotować zdjęcie/grafikę", who: "maker", offset: -2, dueKind: "do" },
+    { key: "opublikowac", title: "Opublikować", who: "publisher", offset: 0, dueKind: "w_dniu" },
+  ];
 }
 export function addDaysKey(key: string, n: number): string {
   const d = new Date(key + "T00:00:00");
