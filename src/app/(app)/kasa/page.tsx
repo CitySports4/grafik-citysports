@@ -2,6 +2,9 @@ import { requireEmployee, canAccessKasa } from "@/lib/session";
 import { CashDayScreen } from "./CashDayScreen";
 import { today } from "./data";
 
+// Pobranie z eFitness może trwać dłużej niż domyślny limit.
+export const maxDuration = 60;
+
 export default async function KasaPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
   const employee = await requireEmployee();
   if (!canAccessKasa(employee)) {

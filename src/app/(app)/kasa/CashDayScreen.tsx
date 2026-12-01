@@ -6,6 +6,7 @@ import { CASH_COUNT_SLOT_LABELS, CASH_COUNT_SLOT_ORDER, DOC_STATUS_ICONS, DOC_ST
 import { getCashDay, getDayTransactions, computeDayTotals, getDayCounts, getDayDocLinks, getEmployeesOnShift, resolveOpeningBalance, type CashCount } from "./data";
 import { saveCashCount, closeCashDay, bulkSetDocType, refreshKasaFromEfitness } from "./actions";
 import { createServerSupabaseClient } from "@/lib/supabase";
+import { cookies } from "next/headers";
 import { autoRefreshKasaFromDataLake } from "@/app/(app)/admin/kasa/actions";
 import { RefreshOnMount } from "./RefreshOnMount";
 
@@ -64,6 +65,8 @@ export async function CashDayScreen({
   ]);
   const totals = computeDayTotals(transactions);
   const { data: syncSettings } = await createServerSupabaseClient().from("kasa_settings").select("last_api_sync_at").eq("id", 1).maybeSingle();
+  const flashRaw = (await cookies()).get("kasa_flash")?.value;
+  const flash = flashRaw ? decodeURIComponent(flashRaw) : null;
   const lastSync = syncSettings?.last_api_sync_at
     ? new Date(syncSettings.last_api_sync_at).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })
     : null;
@@ -115,6 +118,11 @@ export async function CashDayScreen({
         )}
       </div>
 
+      {flash && (
+        <p role="status" className={`rounded-xl border px-3 py-2 text-sm font-semibold ${flash.startsWith("✓") ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-amber-300 bg-amber-50 text-amber-800"}`}>
+          {flash}
+        </p>
+      )}
       <form action={refreshKasaFromEfitness} className="flex flex-wrap items-center gap-2">
         <input type="hidden" name="date" value={date} />
         <SubmitButton className="rounded-xl bg-zinc-800 px-3.5 py-2 text-sm font-bold text-white hover:bg-zinc-900 disabled:opacity-50">
