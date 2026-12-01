@@ -4,7 +4,8 @@ import { SubmitButton } from "@/components/SubmitButton";
 import type { SessionEmployee } from "@/lib/session";
 import { CASH_COUNT_SLOT_LABELS, CASH_COUNT_SLOT_ORDER, DOC_STATUS_ICONS, DOC_STATUS_LABELS, DOC_TYPE_LABELS, expectedCashBalance, type CashCountSlot, type DocType } from "@/lib/kasa";
 import { getCashDay, getDayTransactions, computeDayTotals, getDayCounts, getDayDocLinks, getEmployeesOnShift, resolveOpeningBalance, type CashCount } from "./data";
-import { saveCashCount, closeCashDay, bulkSetDocType } from "./actions";
+import { saveCashCount, closeCashDay, bulkSetDocType, refreshKasaFromEfitness } from "./actions";
+import { createServerSupabaseClient } from "@/lib/supabase";
 import { autoRefreshKasaFromDataLake } from "@/app/(app)/admin/kasa/actions";
 import { RefreshOnMount } from "./RefreshOnMount";
 
@@ -62,6 +63,10 @@ export async function CashDayScreen({
     employee ? Promise.resolve([]) : getEmployeesOnShift(date),
   ]);
   const totals = computeDayTotals(transactions);
+  const { data: syncSettings } = await createServerSupabaseClient().from("kasa_settings").select("last_api_sync_at").eq("id", 1).maybeSingle();
+  const lastSync = syncSettings?.last_api_sync_at
+    ? new Date(syncSettings.last_api_sync_at).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })
+    : null;
   const openingBalance = day?.opening_balance ?? (await resolveOpeningBalance(date));
   const countsBySlot = new Map(counts.map((c) => [c.slot, c]));
   const closeCounted = countsBySlot.get("close");
@@ -109,6 +114,14 @@ export async function CashDayScreen({
           </Link>
         )}
       </div>
+
+      <form action={refreshKasaFromEfitness} className="flex flex-wrap items-center gap-2">
+        <input type="hidden" name="date" value={date} />
+        <SubmitButton className="rounded-xl bg-zinc-800 px-3.5 py-2 text-sm font-bold text-white hover:bg-zinc-900 disabled:opacity-50">
+          Pobierz z eFitness
+        </SubmitButton>
+        <span className="text-xs text-zinc-500">{lastSync ? `Ostatnio pobrano: ${lastSync}` : "Nie pobrano jeszcze z eFitness"}</span>
+      </form>
 
       <Card className="bg-zinc-900">
         <p className="text-sm font-semibold text-zinc-400">Stan kasy {isClosed ? "(policzony)" : "(wyliczony)"}</p>

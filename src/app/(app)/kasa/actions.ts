@@ -6,6 +6,7 @@ import { getSessionEmployee } from "@/lib/session";
 import { dbErrorMessage } from "@/lib/db-error";
 import { expectedCashBalance, cashDifference, splitDeposits, docStatusForType, DOC_TYPE_REQUIRES_ATTACHMENT, DOC_TYPE_LABELS, type DocType, type CashCountSlot } from "@/lib/kasa";
 import { getDayTransactions, computeDayTotals, resolveOpeningBalance } from "./data";
+import { syncKasaFromDataLake } from "@/app/(app)/admin/kasa/actions";
 
 function revalidate(date: string) {
   revalidatePath("/kasa");
@@ -202,4 +203,18 @@ export async function saveDocLink(formData: FormData) {
 
   revalidatePath("/kasa");
   revalidatePath("/recepcja/kasa");
+}
+
+// Ręczne "Pobierz z eFitness" na ekranie kasy (kasjerka / recepcja, nie tylko admin).
+// Ten sam import co w panelu admina, z krótkim limitem częstotliwości, żeby kilka
+// kliknięć pod rząd nie odpytywało eFitness w kółko.
+export async function refreshKasaFromEfitness(formData: FormData) {
+  const date = String(formData.get("date") ?? "");
+  const supabase = createServerSupabaseClient();
+  const { data: settings } = await supabase.from("kasa_settings").select("last_api_sync_at").eq("id", 1).maybeSingle();
+  if (settings?.last_api_sync_at && Date.now() - new Date(settings.last_api_sync_at).getTime() < 30 * 1000) {
+    throw new Error("Dane były pobrane przed chwilą. Spróbuj ponownie za pół minuty.");
+  }
+  await syncKasaFromDataLake();
+  revalidate(date || new Date().toISOString().slice(0, 10));
 }
