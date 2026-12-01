@@ -142,20 +142,26 @@ export async function updateTask(formData: FormData) {
 // content_creator (Sprint A) — i tylko dla WŁASNEGO zadania, stąd osobna
 // (nie requireMarketingAccess) bramka tutaj. Pełny zespół (marketing/admin)
 // ma bez zmian dostęp do każdego zadania, jak dotąd.
-// Gdy WSZYSTKIE niezarchiwizowane zadania wpisu są zrobione, wpis dostaje "gotowe"
-// (automatycznie, niezależnie od daty). "Opublikowane" ustawia wyłącznie zadanie
-// publikacji albo ręcznie. Gdy któreś zadanie wraca do otwartego, a wpis był ustawiony
-// automatycznie, wraca do "w przygotowaniu".
+// Zadania "pozostałe" = wszystko poza zadaniem publikacji. Gdy wszystkie pozostałe są
+// zrobione (i jest ich co najmniej jedno), wpis dostaje "gotowe" (auto_status).
+// "Opublikowane" ustawia tylko zadanie publikacji (albo ręcznie). Wpis, który ma tylko
+// zadanie publikacji, nie ma etapu "gotowe".
+const PUBLISH_KINDS_ALL = ["opublikowac", "nagrac_opublikowac"];
+
+async function otherTasksState(supabase: ReturnType<typeof createServerSupabaseClient>, contentId: string) {
+  const { data: tasks } = await supabase.from("marketing_task").select("status, kind").eq("content_id", contentId).eq("archived", false);
+  const others = (tasks ?? []).filter((t) => !PUBLISH_KINDS_ALL.includes(t.kind ?? ""));
+  return { count: others.length, allDone: others.length > 0 && others.every((t) => t.status === "done") };
+}
+
 async function syncAutoStatus(supabase: ReturnType<typeof createServerSupabaseClient>, contentId: string) {
-  const { data: c } = await supabase.from("marketing_content").select("status, auto_status").eq("id", contentId).single();
-  if (!c) return;
-  const { data: tasks } = await supabase.from("marketing_task").select("status").eq("content_id", contentId).eq("archived", false);
-  const list = tasks ?? [];
-  if (list.length === 0) return;
-  const allDone = list.every((t) => t.status === "done");
+  const { data: c } = await supabase.from("marketing_content").select("status").eq("id", contentId).single();
+  if (!c || c.status === "opublikowane") return;
+  const { count, allDone } = await otherTasksState(supabase, contentId);
+  if (count === 0) return;
   if (allDone && (c.status === "pomysl" || c.status === "w_przygotowaniu")) {
     await supabase.from("marketing_content").update({ status: "gotowe", auto_status: true, updated_at: new Date().toISOString() }).eq("id", contentId);
-  } else if (!allDone && c.auto_status && c.status === "gotowe") {
+  } else if (!allDone && c.status === "gotowe") {
     await supabase.from("marketing_content").update({ status: "w_przygotowaniu", auto_status: false, updated_at: new Date().toISOString() }).eq("id", contentId);
   }
 }
@@ -218,16 +224,17 @@ export async function setTaskStatus(formData: FormData) {
       return;
     }
     if (task.status === "done" && content?.status === "opublikowane") {
-      // Cofnięcie zadania publikacji: wpis wraca do "w przygotowaniu" (zadanie jest znów otwarte).
+      // Cofnięcie zadania publikacji: "gotowe", jeśli pozostałe zadania są zrobione; w innym razie "w przygotowaniu".
       const { data: contentBack } = await supabase.from("marketing_content").select("title").eq("id", task.content_id).single();
+      const back = await otherTasksState(supabase, task.content_id);
       const { error } = await supabase.rpc("marketing_set_content_status_sync", {
         p_content_id: task.content_id,
-        p_status: "w_przygotowaniu",
+        p_status: back.allDone ? "gotowe" : "w_przygotowaniu",
         p_task_id: id,
         p_task_status: status,
       });
       if (error) throw new Error(dbErrorMessage(error));
-      if (contentBack) await setFlash("ok", `Zaznaczono też: wpis »${contentBack.title}« → w przygotowaniu`);
+      if (contentBack) await setFlash("ok", `Zaznaczono też: wpis »${contentBack.title}« → ${back.allDone ? "gotowe" : "w przygotowaniu"}`);
       revalidateMarketing();
       return;
     }
