@@ -6,6 +6,7 @@ import { getSessionEmployee } from "@/lib/session";
 import { dbErrorMessage } from "@/lib/db-error";
 import { expectedCashBalance, cashDifference, splitDeposits, docStatusForType, DOC_TYPE_REQUIRES_ATTACHMENT, DOC_TYPE_LABELS, type DocType, type CashCountSlot } from "@/lib/kasa";
 import { getDayTransactions, computeDayTotals, resolveOpeningBalance } from "./data";
+import { cookies } from "next/headers";
 import { syncKasaFromDataLake } from "@/app/(app)/admin/kasa/actions";
 
 function revalidate(date: string) {
@@ -191,13 +192,20 @@ export async function saveDocLink(formData: FormData) {
     const file = fileField as File;
     const uploaderId = employee?.id ?? String(formData.get("employee_id") ?? "");
     if (!uploaderId) throw new Error("Wybierz osobę, która dodaje załącznik.");
-    const safeName = file.name.replace(/[^\w.-]+/g, "_");
-    const path = `kw/${id}/${Date.now()}-${safeName}`;
+    // Nazwa wg wzoru "<Typ> do <numer dokumentu>", np. "Paragon do KW/2026/12/00001".
+    // W nazwie pokazywanej w systemie zostają ukośniki; w kluczu pliku w storage
+    // (bez polskich znaków i ukośników) jest bezpieczna wersja.
+    const ext = (file.name.match(/\.[A-Za-z0-9]+$/)?.[0] ?? "").toLowerCase();
+    const { data: linkRow } = await supabase.from("cash_doc_links").select("efitness_transactions!inner(full_number)").eq("id", id).single();
+    const numberPart = String((linkRow?.efitness_transactions as unknown as { full_number: string } | null)?.full_number ?? "bez-numeru").trim();
+    const displayName = `${DOC_TYPE_LABELS[docType]} do ${numberPart}${ext}`;
+    const safeKey = displayName.replace(/[\/]+/g, "-").replace(/[^A-Za-z0-9._-]+/g, "_");
+    const path = `kw/${id}/${Date.now()}-${safeKey}`;
     const { error: uploadError } = await supabase.storage.from("kasa-dokumenty").upload(path, file, { contentType: file.type || undefined });
     if (uploadError) throw new Error(`Nie udało się zapisać załącznika: ${uploadError.message}`);
     const { error: attachError } = await supabase
       .from("cash_attachments")
-      .insert({ link_id: id, kind: "kw_doc", storage_path: path, original_name: file.name, uploaded_by_employee_id: uploaderId });
+      .insert({ link_id: id, kind: "kw_doc", storage_path: path, original_name: displayName, uploaded_by_employee_id: uploaderId });
     if (attachError) throw new Error(dbErrorMessage(attachError));
   }
 
@@ -211,10 +219,18 @@ export async function saveDocLink(formData: FormData) {
 export async function refreshKasaFromEfitness(formData: FormData) {
   const date = String(formData.get("date") ?? "");
   const supabase = createServerSupabaseClient();
-  const { data: settings } = await supabase.from("kasa_settings").select("last_api_sync_at").eq("id", 1).maybeSingle();
-  if (settings?.last_api_sync_at && Date.now() - new Date(settings.last_api_sync_at).getTime() < 30 * 1000) {
-    throw new Error("Dane były pobrane przed chwilą. Spróbuj ponownie za pół minuty.");
+  const jar = await cookies();
+  try {
+    const { data: settings } = await supabase.from("kasa_settings").select("last_api_sync_at").eq("id", 1).maybeSingle();
+    if (settings?.last_api_sync_at && Date.now() - new Date(settings.last_api_sync_at).getTime() < 30 * 1000) {
+      jar.set("kasa_flash", encodeURIComponent("Dane były pobrane przed chwilą. Spróbuj za pół minuty."), { path: "/", maxAge: 8 });
+    } else {
+      await syncKasaFromDataLake();
+      jar.set("kasa_flash", encodeURIComponent("✓ Pobrano dane z eFitness"), { path: "/", maxAge: 8 });
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "nieznany błąd";
+    jar.set("kasa_flash", encodeURIComponent(`eFitness nie odpowiedział poprawnie (${msg.slice(0, 120)}). Spróbuj ponownie za chwilę.`), { path: "/", maxAge: 8 });
   }
-  await syncKasaFromDataLake();
   revalidate(date || new Date().toISOString().slice(0, 10));
 }
