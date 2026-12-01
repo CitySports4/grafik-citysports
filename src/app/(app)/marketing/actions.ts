@@ -218,16 +218,16 @@ export async function setTaskStatus(formData: FormData) {
       return;
     }
     if (task.status === "done" && content?.status === "opublikowane") {
-      // Cofnięcie zadania publikacji: wpis zawsze wraca do "gotowe".
+      // Cofnięcie zadania publikacji: wpis wraca do "w przygotowaniu" (zadanie jest znów otwarte).
       const { data: contentBack } = await supabase.from("marketing_content").select("title").eq("id", task.content_id).single();
       const { error } = await supabase.rpc("marketing_set_content_status_sync", {
         p_content_id: task.content_id,
-        p_status: "gotowe",
+        p_status: "w_przygotowaniu",
         p_task_id: id,
         p_task_status: status,
       });
       if (error) throw new Error(dbErrorMessage(error));
-      if (contentBack) await setFlash("ok", `Zaznaczono też: wpis »${contentBack.title}« → gotowe`);
+      if (contentBack) await setFlash("ok", `Zaznaczono też: wpis »${contentBack.title}« → w przygotowaniu`);
       revalidateMarketing();
       return;
     }
