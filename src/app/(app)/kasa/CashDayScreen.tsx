@@ -12,7 +12,7 @@ import { RefreshOnMount } from "./RefreshOnMount";
 
 const INPUT =
   "w-full rounded-xl border-[1.5px] border-zinc-300 px-3.5 py-2.5 text-base outline-none transition-colors focus:border-brand-blue focus:shadow-[0_0_0_3px_rgba(35,78,147,0.15)]";
-const LABEL = "text-sm font-semibold text-zinc-900";
+const LABEL = "text-sm font-semibold text-brand-navy";
 
 // Typy, które można ustawić hurtowo: paragon i faktura spoza KSeF wymagają
 // skanu, a ten zawsze dodaje się pojedynczo w karcie dokumentu.
@@ -108,7 +108,7 @@ export async function CashDayScreen({
             ←
           </Link>
           <div>
-            <p className="text-base font-bold text-zinc-900">{dateLabel}</p>
+            <p className="text-base font-bold text-brand-navy">{dateLabel}</p>
             {isClosed && day?.rd_number && <p className="text-xs font-semibold text-zinc-500">RD {day.rd_number} — zamknięty</p>}
           </div>
           <Link href={dayLink(basePath, nextDate)} className="rounded-lg px-2 py-1 text-sm font-semibold text-zinc-500 hover:bg-zinc-100">
@@ -116,7 +116,7 @@ export async function CashDayScreen({
           </Link>
         </div>
         {historiaHref && (
-          <Link href={historiaHref} className="text-sm font-semibold text-zinc-500 hover:text-zinc-800">
+          <Link href={historiaHref} className="text-sm font-semibold text-zinc-500 hover:text-brand-navy">
             Historia →
           </Link>
         )}
@@ -129,15 +129,15 @@ export async function CashDayScreen({
       )}
       <form action={refreshKasaFromEfitness} className="flex flex-wrap items-center gap-2">
         <input type="hidden" name="date" value={date} />
-        <SubmitButton className="rounded-xl bg-zinc-800 px-3.5 py-2 text-sm font-bold text-white hover:bg-zinc-900 disabled:opacity-50">
+        <SubmitButton className="rounded-xl border-[1.5px] border-brand-navy bg-white px-3.5 py-2 text-sm font-bold text-brand-navy hover:bg-blue-50 disabled:opacity-50">
           Pobierz z eFitness
         </SubmitButton>
         <span className="text-xs text-zinc-500">{lastSync ? `Ostatnio pobrano: ${lastSync}` : "Nie pobrano jeszcze z eFitness"}</span>
       </form>
 
-      <Card className="bg-zinc-900">
-        <p className="text-sm font-semibold text-zinc-400">Stan kasy {isClosed ? "(policzony)" : "(wyliczony)"}</p>
-        <p className="mt-1 text-4xl font-black tracking-tight text-white">{money(stanKasy)}</p>
+      <Card className="border-l-4 border-brand-orange">
+        <p className="text-sm font-semibold text-zinc-500">Stan kasy {isClosed ? "(policzony)" : "(wyliczony)"}</p>
+        <p className="mt-1 text-4xl font-black tracking-tight text-brand-navy">{money(stanKasy)}</p>
       </Card>
 
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
@@ -150,7 +150,7 @@ export async function CashDayScreen({
         ].map((t) => (
           <Card key={t.label} className="bg-zinc-50 !p-3">
             <p className="text-xs font-semibold text-zinc-500">{t.label}</p>
-            <p className="mt-0.5 text-lg font-bold text-zinc-900">{money(t.value)}</p>
+            <p className="mt-0.5 text-lg font-bold text-brand-navy">{money(t.value)}</p>
           </Card>
         ))}
       </div>
@@ -171,7 +171,7 @@ export async function CashDayScreen({
       </div>
 
       <Card>
-        <h2 className="mb-1 font-semibold text-zinc-900">
+        <h2 className="mb-1 font-semibold text-brand-navy">
           KW / KP dziś <span className="font-normal text-zinc-500">({docLinks.length})</span>
         </h2>
         {docLinks.length === 0 ? (
@@ -193,13 +193,13 @@ export async function CashDayScreen({
                       {DOC_STATUS_ICONS[d.status]}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-zinc-900">{d.contractor || d.full_number}</p>
+                      <p className="truncate text-sm font-semibold text-brand-navy">{d.contractor || d.full_number}</p>
                       <p className="truncate text-xs text-zinc-500">
                         {d.full_number}
                         {d.description ? ` · ${d.description}` : ""} · {DOC_STATUS_LABELS[d.status]}
                       </p>
                     </div>
-                    <span className={`shrink-0 text-sm font-bold ${d.value < 0 ? "text-red-600" : "text-zinc-900"}`}>{money(Math.abs(d.value))}</span>
+                    <span className={`shrink-0 text-sm font-bold ${d.value < 0 ? "text-red-600" : "text-brand-navy"}`}>{money(Math.abs(d.value))}</span>
                   </Link>
                 </div>
               ))}
@@ -218,7 +218,7 @@ export async function CashDayScreen({
                   </option>
                 ))}
               </select>
-              <SubmitButton className="rounded-xl bg-zinc-800 px-4 py-2.5 text-sm font-bold text-white hover:bg-zinc-900 disabled:opacity-50">
+              <SubmitButton className="rounded-xl bg-brand-orange-cta px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-orange-dark disabled:opacity-50">
                 Ustaw dla zaznaczonych
               </SubmitButton>
             </div>
@@ -227,7 +227,7 @@ export async function CashDayScreen({
       </Card>
 
       <Card>
-        <h2 className="mb-1 font-semibold text-zinc-900">KW ręczne — czekamy na fakturę</h2>
+        <h2 className="mb-1 font-semibold text-brand-navy">KW ręczne — czekamy na fakturę</h2>
         <p className="mb-3 text-xs text-zinc-500">
           Gdy wypłacasz KW, a jeszcze nie ma jej w eFitness, wpisz kwotę tutaj. Dopóki nie połączysz wpisu z KW z eFitness, zmniejsza on gotówkę dnia.
         </p>
@@ -239,7 +239,7 @@ export async function CashDayScreen({
               const matching = kwCandidates.filter((c) => Math.abs(Math.abs(c.value) - m.amount) < 0.005);
               return (
                 <div key={m.id} className="flex flex-col gap-2 py-2.5">
-                  <p className="text-sm font-semibold text-zinc-900">
+                  <p className="text-sm font-semibold text-brand-navy">
                     {money(m.amount)}
                     {m.note ? <span className="font-normal text-zinc-500"> · {m.note}</span> : null}
                   </p>
@@ -261,7 +261,7 @@ export async function CashDayScreen({
                           </option>
                         ))}
                       </select>
-                      <SubmitButton className="rounded-xl bg-zinc-800 px-4 py-2.5 text-sm font-bold text-white hover:bg-zinc-900 disabled:opacity-50">
+                      <SubmitButton className="rounded-xl bg-brand-orange-cta px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-orange-dark disabled:opacity-50">
                         Połącz
                       </SubmitButton>
                     </form>
@@ -343,8 +343,8 @@ function CountCard({
           </span>
         </div>
         <p className="mt-2 text-sm text-zinc-500">
-          policzono <span className="font-semibold text-zinc-900">{money(count.counted)}</span> · oczekiwano{" "}
-          <span className="font-semibold text-zinc-900">{money(count.expected)}</span>
+          policzono <span className="font-semibold text-brand-navy">{money(count.counted)}</span> · oczekiwano{" "}
+          <span className="font-semibold text-brand-navy">{money(count.expected)}</span>
         </p>
         {count.explanation && <p className="mt-1 text-sm text-zinc-700">„{count.explanation}”</p>}
       </Card>
@@ -418,7 +418,7 @@ function CountCard({
           <input type="text" name="explanation" placeholder="np. KW czeka na wpis w eFitness" className={INPUT} />
         </div>
         {!employee && <EmployeePicker shiftEmployees={shiftEmployees} />}
-        <SubmitButton className="self-start rounded-xl bg-zinc-800 px-4 py-2.5 text-sm font-bold text-white hover:bg-zinc-900 disabled:opacity-50">
+        <SubmitButton className="self-start rounded-xl bg-brand-orange-cta px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-orange-dark disabled:opacity-50">
           Zapisz
         </SubmitButton>
       </form>

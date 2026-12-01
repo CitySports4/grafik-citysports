@@ -68,10 +68,10 @@ export async function DocLinkDetail({ id, backHref }: { id: string; backHref: st
       <Card>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="font-bold text-zinc-900">{tx.contractor || tx.full_number}</p>
+            <p className="font-bold text-brand-navy">{tx.contractor || tx.full_number}</p>
             <p className="text-sm text-zinc-500">{tx.full_number}</p>
           </div>
-          <span className={`shrink-0 whitespace-nowrap text-xl font-black ${tx.value < 0 ? "text-red-600" : "text-zinc-900"}`}>
+          <span className={`shrink-0 whitespace-nowrap text-xl font-black ${tx.value < 0 ? "text-red-600" : "text-brand-navy"}`}>
             {money(Math.abs(tx.value))}
           </span>
         </div>
@@ -82,7 +82,7 @@ export async function DocLinkDetail({ id, backHref }: { id: string; backHref: st
       </Card>
 
       <Card>
-        <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-zinc-900">
+        <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-brand-navy">
           <span aria-hidden>{DOC_STATUS_ICONS[status]}</span> {DOC_STATUS_LABELS[status]}
         </p>
         <form action={saveDocLink} className="flex flex-col gap-3">
@@ -136,7 +136,7 @@ export async function DocLinkDetail({ id, backHref }: { id: string; backHref: st
               name="attachment"
               accept="image/*,.pdf"
               capture="environment"
-              className="text-sm text-zinc-500 file:mr-3 file:rounded-lg file:border-0 file:bg-zinc-800 file:px-3.5 file:py-2 file:text-sm file:font-bold file:text-white hover:file:bg-zinc-900"
+              className="text-sm text-zinc-500 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-blue file:px-3.5 file:py-2 file:text-sm file:font-bold file:text-white hover:file:bg-blue-700"
             />
           </div>
           {!employee && (
@@ -160,7 +160,7 @@ export async function DocLinkDetail({ id, backHref }: { id: string; backHref: st
         </form>
       </Card>
 
-      <Link href={backHref} className="text-center text-sm font-semibold text-zinc-500 hover:text-zinc-800">
+      <Link href={backHref} className="text-center text-sm font-semibold text-zinc-500 hover:text-brand-navy">
         Gotowe, wróć do Kasy
       </Link>
     </div>

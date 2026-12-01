@@ -61,7 +61,7 @@ export default async function KasaHistoriaPage() {
     <div className="flex flex-col gap-6">
       <BackLink href="/kasa" label="Kasa" />
       <div>
-        <h1 className="text-lg font-bold text-zinc-900">Historia dni kasowych</h1>
+        <h1 className="text-lg font-bold text-brand-navy">Historia dni kasowych</h1>
         <p className="text-sm text-zinc-500">Ostatnie zamknięte dni. Korekta zamkniętego dnia tylko przez admina.</p>
       </div>
 
@@ -71,7 +71,7 @@ export default async function KasaHistoriaPage() {
         <>
           <div className="grid grid-cols-3 gap-3">
             <div className="rounded-xl bg-zinc-50 p-3 text-center">
-              <p className="text-xl font-bold text-zinc-900">{days.length}</p>
+              <p className="text-xl font-bold text-brand-navy">{days.length}</p>
               <p className="text-xs text-zinc-500">zamkniętych dni</p>
             </div>
             <div className="rounded-xl bg-emerald-50 p-3 text-center">
@@ -79,7 +79,7 @@ export default async function KasaHistoriaPage() {
               <p className="text-xs text-emerald-700">zgadza się</p>
             </div>
             <div className={`rounded-xl p-3 text-center ${mismatched.length > 0 ? "bg-red-50" : "bg-zinc-50"}`}>
-              <p className={`text-xl font-bold ${mismatched.length > 0 ? "text-red-700" : "text-zinc-900"}`}>{mismatched.length}</p>
+              <p className={`text-xl font-bold ${mismatched.length > 0 ? "text-red-700" : "text-brand-navy"}`}>{mismatched.length}</p>
               <p className={`text-xs ${mismatched.length > 0 ? "text-red-700" : "text-zinc-500"}`}>różnica</p>
             </div>
           </div>
@@ -115,11 +115,11 @@ export default async function KasaHistoriaPage() {
                     const ok = close ? close.difference === 0 : true;
                     return (
                       <tr key={d.id} className="border-t border-zinc-100 hover:bg-zinc-50/60">
-                        <td className="px-3 py-2.5 font-semibold text-zinc-900">{d.rd_number ?? "—"}</td>
+                        <td className="px-3 py-2.5 font-semibold text-brand-navy">{d.rd_number ?? "—"}</td>
                         <td className="whitespace-nowrap px-3 py-2.5 capitalize text-zinc-700">
                           {new Date(d.date + "T00:00:00").toLocaleDateString("pl-PL", { weekday: "short", day: "numeric", month: "long" })}
                         </td>
-                        <td className="px-3 py-2.5 text-right font-semibold text-zinc-900">{close ? money(close.counted) : "—"}</td>
+                        <td className="px-3 py-2.5 text-right font-semibold text-brand-navy">{close ? money(close.counted) : "—"}</td>
                         <td className="px-3 py-2.5">
                           <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${ok ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>
                             {ok ? "zgadza się" : `różnica ${close!.difference > 0 ? "+" : ""}${money(close!.difference)}`}
@@ -140,7 +140,7 @@ export default async function KasaHistoriaPage() {
         </>
       )}
 
-      <Link href="/kasa" className="text-center text-sm font-semibold text-zinc-500 hover:text-zinc-800">
+      <Link href="/kasa" className="text-center text-sm font-semibold text-zinc-500 hover:text-brand-navy">
         ← Dziś
       </Link>
     </div>
