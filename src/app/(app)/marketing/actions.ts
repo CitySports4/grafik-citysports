@@ -142,6 +142,24 @@ export async function updateTask(formData: FormData) {
 // content_creator (Sprint A) — i tylko dla WŁASNEGO zadania, stąd osobna
 // (nie requireMarketingAccess) bramka tutaj. Pełny zespół (marketing/admin)
 // ma bez zmian dostęp do każdego zadania, jak dotąd.
+// Gdy WSZYSTKIE niezarchiwizowane zadania wpisu są zrobione, wpis dostaje "gotowe"
+// (automatycznie, niezależnie od daty). "Opublikowane" ustawia wyłącznie zadanie
+// publikacji albo ręcznie. Gdy któreś zadanie wraca do otwartego, a wpis był ustawiony
+// automatycznie, wraca do "w przygotowaniu".
+async function syncAutoStatus(supabase: ReturnType<typeof createServerSupabaseClient>, contentId: string) {
+  const { data: c } = await supabase.from("marketing_content").select("status, auto_status").eq("id", contentId).single();
+  if (!c) return;
+  const { data: tasks } = await supabase.from("marketing_task").select("status").eq("content_id", contentId).eq("archived", false);
+  const list = tasks ?? [];
+  if (list.length === 0) return;
+  const allDone = list.every((t) => t.status === "done");
+  if (allDone && (c.status === "pomysl" || c.status === "w_przygotowaniu")) {
+    await supabase.from("marketing_content").update({ status: "gotowe", auto_status: true, updated_at: new Date().toISOString() }).eq("id", contentId);
+  } else if (!allDone && c.auto_status && c.status === "gotowe") {
+    await supabase.from("marketing_content").update({ status: "w_przygotowaniu", auto_status: false, updated_at: new Date().toISOString() }).eq("id", contentId);
+  }
+}
+
 // Zadania publikacji (rodzaj opublikowac / nagrac_opublikowac) synchronizują
 // status wpisu kalendarza. Zmiana idzie jedną funkcją w bazie (jedna transakcja).
 const PUBLISH_TASK_KINDS = ["opublikowac", "nagrac_opublikowac"];
@@ -217,6 +235,7 @@ export async function setTaskStatus(formData: FormData) {
 
   const { error } = await supabase.from("marketing_task").update({ status, updated_at: new Date().toISOString() }).eq("id", id);
   if (error) throw new Error(dbErrorMessage(error));
+  if (task.content_id) await syncAutoStatus(supabase, task.content_id);
   revalidateMarketing();
 }
 
