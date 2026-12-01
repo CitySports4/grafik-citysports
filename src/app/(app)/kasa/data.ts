@@ -67,6 +67,7 @@ export async function resolveOpeningBalance(date: string): Promise<number> {
   const forward = date > anchorDate;
   const rangeTransactions = forward ? await getTransactionsInRange(anchorDate, date) : await getTransactionsInRange(date, anchorDate);
   const byDate = groupByTransactionDate(rangeTransactions);
+  const manualKw = await getManualKwByDate(forward ? shiftDateKey(anchorDate, 1) : date, forward ? date : shiftDateKey(anchorDate, -1));
 
   let balance = anchorBalance;
   if (forward) {
@@ -79,7 +80,7 @@ export async function resolveOpeningBalance(date: string): Promise<number> {
     let cursor = shiftDateKey(anchorDate, 1);
     while (cursor < date) {
       const totals = computeDayTotals(byDate.get(cursor) ?? []);
-      balance = balance + totals.cashFiscal - totals.kw + totals.manualKp;
+      balance = balance + totals.cashFiscal - totals.kw - (manualKw.get(cursor) ?? 0) + totals.manualKp;
       cursor = shiftDateKey(cursor, 1);
     }
   } else {
@@ -87,7 +88,7 @@ export async function resolveOpeningBalance(date: string): Promise<number> {
     while (cursor > date) {
       const prevDate = shiftDateKey(cursor, -1);
       const totals = computeDayTotals(byDate.get(prevDate) ?? []);
-      balance = balance - totals.cashFiscal + totals.kw - totals.manualKp;
+      balance = balance - totals.cashFiscal + totals.kw + (manualKw.get(prevDate) ?? 0) - totals.manualKp;
       cursor = prevDate;
     }
   }
@@ -289,4 +290,62 @@ export async function getEmployeesOnShift(date: string): Promise<ShiftEmployee[]
 
 export function today(): string {
   return toDateKey(new Date());
+}
+
+// KW ręczne jeszcze NIEPOŁĄCZONE z transakcją eFitness — zmniejszają gotówkę dnia
+// (kwota wypłacona przy wpisie). Po połączeniu liczy się już transakcja z eFitness.
+export async function getManualKwByDate(from: string, to: string): Promise<Map<string, number>> {
+  const supabase = createServerSupabaseClient();
+  const { data } = await supabase
+    .from("cash_manual_kw")
+    .select("date, amount")
+    .gte("date", from)
+    .lte("date", to)
+    .is("linked_transaction_id", null);
+  const byDate = new Map<string, number>();
+  for (const r of data ?? []) byDate.set(r.date as string, (byDate.get(r.date as string) ?? 0) + Number(r.amount));
+  return byDate;
+}
+
+export type ManualKwEntry = { id: string; amount: number; note: string; linked_transaction_id: string | null };
+
+// Wszystkie wpisy KW ręcznych danego dnia (połączone i nie) — do listy na ekranie kasy.
+export async function getDayManualKwEntries(date: string): Promise<ManualKwEntry[]> {
+  const supabase = createServerSupabaseClient();
+  const { data } = await supabase
+    .from("cash_manual_kw")
+    .select("id, amount, note, linked_transaction_id, created_at")
+    .eq("date", date)
+    .order("created_at", { ascending: true });
+  return (data ?? []).map((r) => ({
+    id: r.id as string,
+    amount: Number(r.amount),
+    note: (r.note as string) ?? "",
+    linked_transaction_id: (r.linked_transaction_id as string | null) ?? null,
+  }));
+}
+
+export type KwLinkCandidate = { id: string; transaction_date: string; full_number: string; value: number };
+
+// KW z eFitness z ostatnich 60 dni, które nie są jeszcze połączone z wpisem ręcznym.
+export async function getKwLinkCandidates(): Promise<KwLinkCandidate[]> {
+  const supabase = createServerSupabaseClient();
+  const since = shiftDateKey(today(), -60);
+  const { data: linkedRows } = await supabase.from("cash_manual_kw").select("linked_transaction_id").not("linked_transaction_id", "is", null);
+  const linked = new Set((linkedRows ?? []).map((r) => r.linked_transaction_id as string));
+  const { data } = await supabase
+    .from("efitness_transactions")
+    .select("id, transaction_date, full_number, value")
+    .in("tx_class", ["kw_expense", "kw_wallet", "kw_correction"])
+    .gte("transaction_date", since)
+    .order("transaction_date", { ascending: false })
+    .limit(300);
+  return (data ?? [])
+    .filter((r) => !linked.has(r.id as string))
+    .map((r) => ({ id: r.id as string, transaction_date: r.transaction_date as string, full_number: r.full_number as string, value: Number(r.value) }));
+}
+
+export async function getDayManualKw(date: string): Promise<number> {
+  const byDate = await getManualKwByDate(date, date);
+  return byDate.get(date) ?? 0;
 }

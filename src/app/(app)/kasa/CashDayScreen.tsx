@@ -3,8 +3,8 @@ import { Card } from "@/components/Card";
 import { SubmitButton } from "@/components/SubmitButton";
 import type { SessionEmployee } from "@/lib/session";
 import { CASH_COUNT_SLOT_LABELS, CASH_COUNT_SLOT_ORDER, DOC_STATUS_ICONS, DOC_STATUS_LABELS, DOC_TYPE_LABELS, expectedCashBalance, type CashCountSlot, type DocType } from "@/lib/kasa";
-import { getCashDay, getDayTransactions, computeDayTotals, getDayCounts, getDayDocLinks, getEmployeesOnShift, resolveOpeningBalance, type CashCount } from "./data";
-import { saveCashCount, closeCashDay, bulkSetDocType, refreshKasaFromEfitness } from "./actions";
+import { getCashDay, getDayTransactions, computeDayTotals, getDayCounts, getDayDocLinks, getEmployeesOnShift, resolveOpeningBalance, getDayManualKwEntries, getKwLinkCandidates, type CashCount } from "./data";
+import { saveCashCount, closeCashDay, bulkSetDocType, refreshKasaFromEfitness, addManualKw, linkManualKw } from "./actions";
 import { createServerSupabaseClient } from "@/lib/supabase";
 import { cookies } from "next/headers";
 import { autoRefreshKasaFromDataLake } from "@/app/(app)/admin/kasa/actions";
@@ -17,7 +17,7 @@ const LABEL = "text-sm font-semibold text-zinc-900";
 // Typy, które można ustawić hurtowo: paragon i faktura spoza KSeF wymagają
 // skanu, a ten zawsze dodaje się pojedynczo w karcie dokumentu.
 const BULK_DOC_TYPES: { value: DocType; label: string }[] = (
-  ["ksef_invoice", "awaiting_invoice", "client_correction", "wallet_operation", "other"] as DocType[]
+  ["ksef_invoice", "client_correction", "wallet_operation", "other"] as DocType[]
 ).map((value) => ({ value, label: DOC_TYPE_LABELS[value] }));
 
 function money(n: number): string {
@@ -57,13 +57,17 @@ export async function CashDayScreen({
   const willSync = await autoRefreshKasaFromDataLake();
 
   const day = await getCashDay(date);
-  const [transactions, counts, docLinks, shiftEmployees] = await Promise.all([
+  const [transactions, counts, docLinks, shiftEmployees, manualKwEntries, kwCandidates] = await Promise.all([
     getDayTransactions(date),
     getDayCounts(day?.id ?? null),
     getDayDocLinks(date),
     employee ? Promise.resolve([]) : getEmployeesOnShift(date),
+    getDayManualKwEntries(date),
+    getKwLinkCandidates(),
   ]);
   const totals = computeDayTotals(transactions);
+  // Ręczne KW jeszcze niepołączone z eFitness zmniejszają gotówkę dnia (jak KW z eFitness).
+  const manualKwOpen = manualKwEntries.filter((m) => !m.linked_transaction_id).reduce((s, m) => s + m.amount, 0);
   const { data: syncSettings } = await createServerSupabaseClient().from("kasa_settings").select("last_api_sync_at").eq("id", 1).maybeSingle();
   const flashRaw = (await cookies()).get("kasa_flash")?.value;
   const flash = flashRaw ? decodeURIComponent(flashRaw) : null;
@@ -84,7 +88,7 @@ export async function CashDayScreen({
   // terminal_total, który recepcja wpisuje dopiero w formularzu "close", więc
   // tu to tylko orientacyjny szacunek (patrz ostrzeżenie w CountCard); dokładna
   // wartość z uwzględnieniem kaucji liczy się i zapisuje po zapisaniu "close".
-  const expectedShift = expectedCashBalance({ openingBalance, cashFiscal: totals.cashFiscal, depositsCash: 0, kp: totals.manualKp, kw: totals.kw });
+  const expectedShift = expectedCashBalance({ openingBalance, cashFiscal: totals.cashFiscal, depositsCash: 0, kp: totals.manualKp, kw: totals.kw + manualKwOpen });
   const expectedBySlot: Record<CashCountSlot, number | null> = { open: openingBalance, shift: expectedShift, close: expectedShift };
 
   const stanKasy = closeCounted ? closeCounted.counted : expectedShift;
@@ -220,6 +224,61 @@ export async function CashDayScreen({
             </div>
           </form>
         )}
+      </Card>
+
+      <Card>
+        <h2 className="mb-1 font-semibold text-zinc-900">KW ręczne — czekamy na fakturę</h2>
+        <p className="mb-3 text-xs text-zinc-500">
+          Gdy wypłacasz KW, a jeszcze nie ma jej w eFitness, wpisz kwotę tutaj. Dopóki nie połączysz wpisu z KW z eFitness, zmniejsza on gotówkę dnia.
+        </p>
+        {manualKwEntries.length === 0 ? (
+          <p className="text-sm text-zinc-500">Brak wpisów.</p>
+        ) : (
+          <div className="flex flex-col divide-y divide-zinc-100">
+            {manualKwEntries.map((m) => {
+              const matching = kwCandidates.filter((c) => Math.abs(Math.abs(c.value) - m.amount) < 0.005);
+              return (
+                <div key={m.id} className="flex flex-col gap-2 py-2.5">
+                  <p className="text-sm font-semibold text-zinc-900">
+                    {money(m.amount)}
+                    {m.note ? <span className="font-normal text-zinc-500"> · {m.note}</span> : null}
+                  </p>
+                  {m.linked_transaction_id ? (
+                    <p className="text-xs font-semibold text-emerald-700">✓ połączono z KW z eFitness</p>
+                  ) : matching.length === 0 ? (
+                    <p className="text-xs font-semibold text-amber-700">Czeka na fakturę — gdy KW pojawi się w eFitness o tej kwocie, połączysz ją tutaj.</p>
+                  ) : (
+                    <form action={linkManualKw} className="flex flex-wrap items-center gap-2">
+                      <input type="hidden" name="id" value={m.id} />
+                      <input type="hidden" name="date" value={date} />
+                      <select name="transaction_id" required defaultValue="" className={`${INPUT} !w-auto flex-1`}>
+                        <option value="" disabled>
+                          Wybierz KW z eFitness…
+                        </option>
+                        {matching.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.transaction_date} · {c.full_number} · {money(Math.abs(c.value))}
+                          </option>
+                        ))}
+                      </select>
+                      <SubmitButton className="rounded-xl bg-zinc-800 px-4 py-2.5 text-sm font-bold text-white hover:bg-zinc-900 disabled:opacity-50">
+                        Połącz
+                      </SubmitButton>
+                    </form>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <form action={addManualKw} className="mt-3 flex flex-col gap-2 rounded-xl bg-zinc-50 p-3">
+          <input type="hidden" name="date" value={date} />
+          <input type="number" step="0.01" min="0.01" name="amount" required inputMode="decimal" placeholder="Kwota KW (zł)" className={INPUT} />
+          <input type="text" name="note" placeholder="Za co / kto (opcjonalnie)" className={INPUT} />
+          <SubmitButton className="self-start rounded-xl bg-brand-orange-cta px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-orange-dark disabled:opacity-50">
+            Dodaj KW — czekamy na fakturę
+          </SubmitButton>
+        </form>
       </Card>
 
       {isClosed ? (

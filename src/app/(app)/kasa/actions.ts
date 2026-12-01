@@ -5,7 +5,7 @@ import { createServerSupabaseClient } from "@/lib/supabase";
 import { getSessionEmployee } from "@/lib/session";
 import { dbErrorMessage } from "@/lib/db-error";
 import { expectedCashBalance, cashDifference, splitDeposits, docStatusForType, DOC_TYPE_REQUIRES_ATTACHMENT, DOC_TYPE_LABELS, type DocType, type CashCountSlot } from "@/lib/kasa";
-import { getDayTransactions, computeDayTotals, resolveOpeningBalance } from "./data";
+import { getDayTransactions, computeDayTotals, resolveOpeningBalance, getDayManualKw } from "./data";
 import { cookies } from "next/headers";
 import { syncKasaFromDataLake } from "@/app/(app)/admin/kasa/actions";
 
@@ -63,6 +63,7 @@ export async function saveCashCount(formData: FormData) {
 
   const transactions = await getDayTransactions(date);
   const totals = computeDayTotals(transactions);
+  const manualKw = await getDayManualKw(date);
 
   let expected: number;
   let terminalTotal: number | null = null;
@@ -71,7 +72,7 @@ export async function saveCashCount(formData: FormData) {
   if (slot === "open") {
     expected = day.opening_balance;
   } else if (slot === "shift") {
-    expected = expectedCashBalance({ openingBalance: day.opening_balance, cashFiscal: totals.cashFiscal, depositsCash: 0, kp: totals.manualKp, kw: totals.kw });
+    expected = expectedCashBalance({ openingBalance: day.opening_balance, cashFiscal: totals.cashFiscal, depositsCash: 0, kp: totals.manualKp, kw: totals.kw + manualKw });
   } else {
     const terminalRaw = String(formData.get("terminal_total") ?? "").trim().replace(",", ".");
     terminalTotal = Number(terminalRaw);
@@ -79,7 +80,7 @@ export async function saveCashCount(formData: FormData) {
     const fiscalRaw = String(formData.get("fiscal_daily_total") ?? "").trim().replace(",", ".");
     fiscalDailyTotal = fiscalRaw ? Number(fiscalRaw) : null;
     const split = splitDeposits(terminalTotal, totals.card, totals.nonfiscal);
-    expected = expectedCashBalance({ openingBalance: day.opening_balance, cashFiscal: totals.cashFiscal, depositsCash: split.depositsCash, kp: totals.manualKp, kw: totals.kw });
+    expected = expectedCashBalance({ openingBalance: day.opening_balance, cashFiscal: totals.cashFiscal, depositsCash: split.depositsCash, kp: totals.manualKp, kw: totals.kw + manualKw });
   }
 
   if (confirmMatch) counted = expected;
@@ -145,7 +146,7 @@ export async function bulkSetDocType(formData: FormData) {
   const ids = formData.getAll("link_id").map(String).filter(Boolean);
   if (ids.length === 0) throw new Error("Zaznacz przynajmniej jeden dokument.");
 
-  const bulkAllowed: DocType[] = ["ksef_invoice", "awaiting_invoice", "client_correction", "wallet_operation", "other"];
+  const bulkAllowed: DocType[] = ["ksef_invoice", "client_correction", "wallet_operation", "other"];
   if (!bulkAllowed.includes(docType)) {
     throw new Error(`„${DOC_TYPE_LABELS[docType] ?? docType}” wymaga skanu — ustaw ten typ pojedynczo w karcie dokumentu.`);
   }
@@ -170,7 +171,7 @@ export async function saveDocLink(formData: FormData) {
   const employee = await getSessionEmployee();
   const id = String(formData.get("id") ?? "");
   const docType = String(formData.get("doc_type") ?? "") as DocType;
-  const validTypes: DocType[] = ["receipt", "ksef_invoice", "foreign_invoice", "awaiting_invoice", "client_correction", "wallet_operation", "other"];
+  const validTypes: DocType[] = ["receipt", "ksef_invoice", "foreign_invoice", "client_correction", "wallet_operation", "other"];
   if (!id || !validTypes.includes(docType)) throw new Error("Nieprawidłowe dane dokumentu.");
 
   const note = String(formData.get("note") ?? "").trim();
@@ -236,5 +237,39 @@ export async function refreshKasaFromEfitness(formData: FormData) {
     const msg = err instanceof Error ? err.message : "nieznany błąd";
     jar.set("kasa_flash", encodeURIComponent(`eFitness nie odpowiedział poprawnie (${msg.slice(0, 120)}). Spróbuj ponownie za chwilę.`), { path: "/", maxAge: 8 });
   }
+  revalidate(date || new Date().toISOString().slice(0, 10));
+}
+
+// KW ręczne: kwota (i opcjonalnie notatka) — "Czekamy na fakturę". Bez kontrahenta.
+export async function addManualKw(formData: FormData) {
+  const employee = await getSessionEmployee();
+  const date = String(formData.get("date") ?? "");
+  const amount = Number(String(formData.get("amount") ?? "").replace(",", "."));
+  const note = String(formData.get("note") ?? "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Nieprawidłowa data.");
+  if (!Number.isFinite(amount) || amount <= 0) throw new Error("Podaj kwotę KW.");
+  const supabase = createServerSupabaseClient();
+  const { error } = await supabase.from("cash_manual_kw").insert({ date, amount: Math.round(amount * 100) / 100, note, created_by_employee_id: employee?.id ?? null });
+  if (error) throw new Error(dbErrorMessage(error));
+  revalidate(date);
+}
+
+// Połączenie wpisu ręcznego z transakcją KW z eFitness (kwota musi się zgadzać).
+export async function linkManualKw(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  const txId = String(formData.get("transaction_id") ?? "");
+  const date = String(formData.get("date") ?? "");
+  if (!id || !txId) throw new Error("Wybierz transakcję do połączenia.");
+  const supabase = createServerSupabaseClient();
+  const { data: manual } = await supabase.from("cash_manual_kw").select("amount, linked_transaction_id").eq("id", id).single();
+  if (!manual) throw new Error("Nie znaleziono wpisu KW.");
+  if (manual.linked_transaction_id) throw new Error("Ten wpis jest już połączony.");
+  const { data: tx } = await supabase.from("efitness_transactions").select("value").eq("id", txId).single();
+  if (!tx) throw new Error("Nie znaleziono transakcji.");
+  const { data: alreadyLinked } = await supabase.from("cash_manual_kw").select("id").eq("linked_transaction_id", txId).maybeSingle();
+  if (alreadyLinked) throw new Error("Ta transakcja KW jest już połączona z innym wpisem.");
+  if (Math.abs(Number(tx.value)) !== Number(manual.amount)) throw new Error("Kwota transakcji nie zgadza się z kwotą KW.");
+  const { error } = await supabase.from("cash_manual_kw").update({ linked_transaction_id: txId }).eq("id", id);
+  if (error) throw new Error(dbErrorMessage(error));
   revalidate(date || new Date().toISOString().slice(0, 10));
 }

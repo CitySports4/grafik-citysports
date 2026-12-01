@@ -18,7 +18,7 @@ import {
 import { getDocLinkAttachments, getEmployeesOnShift } from "./data";
 import { saveDocLink } from "./actions";
 
-const DOC_TYPE_OPTIONS: DocType[] = ["receipt", "ksef_invoice", "foreign_invoice", "awaiting_invoice", "client_correction", "wallet_operation", "other"];
+const DOC_TYPE_OPTIONS: DocType[] = ["receipt", "ksef_invoice", "foreign_invoice", "client_correction", "wallet_operation", "other"];
 
 const INPUT =
   "w-full rounded-xl border-[1.5px] border-zinc-300 px-3.5 py-2.5 text-base outline-none transition-colors focus:border-brand-blue focus:shadow-[0_0_0_3px_rgba(35,78,147,0.15)]";
