@@ -47,9 +47,12 @@ export async function saveCashCount(formData: FormData) {
   const slot = String(formData.get("slot") ?? "") as CashCountSlot;
   if (!date || !["open", "shift", "close"].includes(slot)) throw new Error("Nieprawidłowe dane liczenia.");
 
+  // Tryb "Zgadza się": kwota to dokładnie to, co system pokazał jako oczekiwaną
+  // (liczona poniżej). Kwotę wpisujemy ręcznie tylko, gdy się nie zgadza.
+  const confirmMatch = formData.get("confirm") === "1";
   const countedRaw = String(formData.get("counted") ?? "").trim().replace(",", ".");
-  const counted = Number(countedRaw);
-  if (!Number.isFinite(counted)) throw new Error("Podaj poprawną kwotę gotówki w szufladzie.");
+  let counted = Number(countedRaw);
+  if (!confirmMatch && !Number.isFinite(counted)) throw new Error("Podaj poprawną kwotę gotówki w szufladzie.");
 
   const employeeId = await requireCountingEmployee(formData);
   const supabase = createServerSupabaseClient();
@@ -79,6 +82,7 @@ export async function saveCashCount(formData: FormData) {
     expected = expectedCashBalance({ openingBalance: day.opening_balance, cashFiscal: totals.cashFiscal, depositsCash: split.depositsCash, kp: totals.manualKp, kw: totals.kw });
   }
 
+  if (confirmMatch) counted = expected;
   const difference = cashDifference(expected, counted);
   const explanation = String(formData.get("explanation") ?? "").trim();
   if (difference !== 0 && !explanation) throw new Error("Przy różnicy innej niż 0 wyjaśnienie jest obowiązkowe.");

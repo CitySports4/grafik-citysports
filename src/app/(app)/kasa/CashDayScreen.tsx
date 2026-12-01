@@ -309,11 +309,33 @@ function CountCard({
       <form action={saveCashCount} className="flex flex-col gap-2.5">
         <input type="hidden" name="date" value={date} />
         <input type="hidden" name="slot" value={slot} />
+        {slot !== "close" && (
+          <>
+            <p className="text-xs text-zinc-500">Policz gotówkę w kasie. Jeśli zgadza się z kwotą powyżej, potwierdź jednym kliknięciem.</p>
+            <button
+              type="submit"
+              name="confirm"
+              value="1"
+              className="rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white hover:bg-emerald-700"
+            >
+              ✓ Zgadza się — {money(expected ?? 0)}
+            </button>
+            <details className="rounded-xl border border-zinc-200 p-3">
+              <summary className="cursor-pointer text-sm font-semibold text-zinc-700">Nie zgadza się — wpisz policzoną kwotę</summary>
+              <div className="mt-2.5 flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-zinc-700">Gotówka w szufladzie</label>
+                <input type="number" step="0.01" name="counted" inputMode="decimal" className={INPUT} />
+              </div>
+            </details>
+          </>
+        )}
+        {slot === "close" && (
         <div className="flex flex-col gap-1.5">
           <label className="text-xs font-semibold text-zinc-700">Gotówka w szufladzie</label>
           <p className="text-xs text-zinc-500">Policz fizycznie banknoty i monety w kasie, i wpisz ile faktycznie naliczyłaś/eś.</p>
           <input type="number" step="0.01" name="counted" required inputMode="decimal" className={INPUT} />
         </div>
+        )}
         {slot === "close" && (
           <>
             <div className="flex flex-col gap-1.5">
