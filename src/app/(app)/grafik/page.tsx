@@ -8,6 +8,8 @@ import { minutesToTime } from "@/lib/personal-training";
 import { isWithinEditWindow, EDIT_WINDOW_DAYS } from "@/lib/time-entry-window";
 import { weekdayLabel } from "@/lib/weekdays";
 import { Card } from "@/components/Card";
+import { Banner } from "@/components/Banner";
+import { hoursReminderMonth, getMissingHourDays, hoursReminderText } from "@/lib/missing-hours";
 import { ColorDot } from "@/components/ColorDot";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { EVENT_TYPE_LABELS } from "@/lib/event-types";
@@ -59,6 +61,20 @@ export default async function MyGrafikPage({
   // wcale, tylko po przejściu do /treningi-personalne osobno.
   const isTrainer = employee.roles.includes("trener_personalny");
 
+  // Przypomnienie o wpisie godzin za poprzedni miesiąc — tylko do 10. dnia
+  // kolejnego miesiąca i tylko dla osób rozliczanych godzinowo.
+  const reminder = tracksHours ? hoursReminderMonth() : null;
+  const missingHours = reminder ? await getMissingHourDays(employee.id, reminder.year, reminder.month) : [];
+  const hoursBanner =
+    reminder && missingHours.length > 0 ? (
+      <Banner variant="warning">
+        {hoursReminderText(reminder.year, reminder.month, missingHours)}{" "}
+        <Link href={`/godziny?year=${reminder.year}&month=${reminder.month}`} className="font-bold underline">
+          Wpisz godziny →
+        </Link>
+      </Banner>
+    ) : null;
+
   const scheduleMonth = await findScheduleMonth(year, month);
   const prevLink = month === 1 ? `?year=${year - 1}&month=12` : `?year=${year}&month=${month - 1}`;
   const nextLink = month === 12 ? `?year=${year + 1}&month=1` : `?year=${year}&month=${month + 1}`;
@@ -88,6 +104,7 @@ export default async function MyGrafikPage({
     return (
       <div className="flex flex-col gap-6">
         {header}
+        {hoursBanner}
         <div className="rounded-2xl border border-dashed border-zinc-300 p-8 text-center text-zinc-500">
           Grafik na ten miesiąc nie został jeszcze opublikowany.
         </div>
@@ -416,6 +433,7 @@ export default async function MyGrafikPage({
   return (
     <div className="flex flex-col gap-6">
       {header}
+      {hoursBanner}
 
       <Card className="flex items-center justify-between">
         <span className="text-sm text-zinc-600">Twoje godziny w tym miesiącu</span>
