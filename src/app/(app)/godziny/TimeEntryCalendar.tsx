@@ -6,6 +6,12 @@ import { addTimeEntry, updateTimeEntry, deleteTimeEntry } from "./actions";
 import { WEEK_DISPLAY_ORDER, weekdayLabel } from "@/lib/weekdays";
 import { timeToMinutes, hoursBetween } from "@/lib/time";
 
+function todayKeyLocal(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 type DayEntry = {
   dateKey: string;
   day: number;
@@ -51,7 +57,10 @@ export function TimeEntryCalendar({ days, allowUnscheduled = false }: { days: Da
               day={day}
               allowUnscheduled={allowUnscheduled}
               selected={day.dateKey === selected}
-              onSelect={() => setSelected(day.dateKey)}
+              onSelect={() => {
+                setSelected(day.dateKey);
+                requestAnimationFrame(() => document.getElementById("day-editor")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+              }}
             />
           ))}
         </div>
@@ -69,7 +78,7 @@ export function TimeEntryCalendar({ days, allowUnscheduled = false }: { days: Da
       </div>
 
       {selectedDay && (
-        <div className="rounded-xl border border-zinc-200 bg-zinc-50/60 p-3">
+        <div id="day-editor" className="scroll-mt-4 rounded-xl border border-zinc-200 bg-zinc-50/60 p-3">
           <div className="mb-2">
             <div className="text-sm font-semibold capitalize text-zinc-900">{selectedDay.label}</div>
             {selectedDay.scheduled && <div className="text-xs text-zinc-500">Grafik: {selectedDay.scheduled}</div>}
@@ -105,7 +114,11 @@ export function TimeEntryCalendar({ days, allowUnscheduled = false }: { days: Da
               </div>
             </div>
           ) : (
-            <p className="text-sm text-zinc-400">Brak wpisu — okno edycji (7 dni) minęło.</p>
+            <p className="text-sm text-zinc-400">
+            {selectedDay.dateKey > todayKeyLocal()
+              ? "Zmiana jeszcze się nie odbyła — godziny wpiszesz po niej."
+              : "Brak wpisu — okno edycji minęło."}
+          </p>
           )}
         </div>
       )}
@@ -147,13 +160,17 @@ function DayCell({
       day.entries.reduce((sum, e) => sum + (e.actualStart && e.actualEnd ? hoursBetween(e.actualStart, e.actualEnd) : 0), 0) * 100
     ) / 100;
 
+  const isFuture = day.dateKey > todayKeyLocal();
+
   const boxClass = hasEntries
     ? "border-emerald-200 bg-emerald-50"
     : !hasSchedule
       ? "border-zinc-100 bg-zinc-50/60"
       : day.editable
         ? "border-amber-200 bg-amber-50"
-        : "border-red-200 bg-red-50";
+        : isFuture
+          ? "border-zinc-200 bg-white"
+          : "border-red-200 bg-red-50";
 
   const content = (
     <>
@@ -171,8 +188,8 @@ function DayCell({
           {dayHours > 0 && <div className="text-[11px] font-bold text-emerald-800">{dayHours}h</div>}
         </>
       ) : hasSchedule ? (
-        <div className={`mt-0.5 text-[11px] font-semibold ${day.editable ? "text-amber-700" : "text-red-600"}`}>
-          {day.editable ? "Wpisz godziny" : "Brak wpisu"}
+        <div className={`mt-0.5 text-[11px] font-semibold ${day.editable ? "text-amber-700" : isFuture ? "text-zinc-500" : "text-red-600"}`}>
+          {day.editable ? "Wpisz godziny" : isFuture ? "Zaplanowane" : "Brak wpisu"}
         </div>
       ) : isEmpty && allowUnscheduled && day.editable ? (
         <div className="mt-0.5 text-[11px] font-semibold text-zinc-400">+ zdalnie</div>
