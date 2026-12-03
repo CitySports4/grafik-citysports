@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase";
 import { requireEmployee, tracksHours } from "@/lib/session";
 import { dbErrorMessage } from "@/lib/db-error";
-import { isWithinEditWindow, requiresDiscrepancyNote, DISCREPANCY_START_MARGIN_MIN, DISCREPANCY_END_MARGIN_MIN } from "@/lib/time-entry-window";
+import { isWithinEditWindow, isMissingHoursWindowOpen, requiresDiscrepancyNote, DISCREPANCY_START_MARGIN_MIN, DISCREPANCY_END_MARGIN_MIN } from "@/lib/time-entry-window";
 import { shiftsAndEventWindows } from "@/lib/time";
 
 // Jeden dzień może mieć KILKA wpisów godzin (podzielona zmiana z przerwą,
@@ -65,7 +65,18 @@ export async function addTimeEntry(date: string, actualStart: string, actualEnd:
   }
 
   if (!isWithinEditWindow(date)) {
-    throw new Error("Można wpisywać/edytować godziny tylko do 7 dni po danym dniu.");
+    // Dzień po oknie można uzupełnić tylko, gdy nie ma w nim żadnego wpisu
+    // (brakujące godziny) i termin (10. dnia następnego miesiąca) jeszcze trwa.
+    const { data: existingForDay } = await createServerSupabaseClient()
+      .from("time_entry")
+      .select("id")
+      .eq("employee_id", employee.id)
+      .eq("date", date)
+      .limit(1);
+    const fillingMissing = isMissingHoursWindowOpen(date) && (existingForDay ?? []).length === 0;
+    if (!fillingMissing) {
+      throw new Error("Można wpisywać/edytować godziny tylko do 7 dni po danym dniu.");
+    }
   }
   await assertDiscrepancyExplained(employee.id, date, actualStart, actualEnd, note, employee.allowRemoteWork);
 

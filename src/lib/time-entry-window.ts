@@ -13,6 +13,19 @@ export function isWithinEditWindow(dateKey: string): boolean {
   return diffDays >= 0 && diffDays <= EDIT_WINDOW_DAYS;
 }
 
+// Dzień bez żadnego wpisu można uzupełnić także po 7 dniach — aż do 10. dnia
+// miesiąca następnego (dzień wypłaty). Dotyczy tylko dni, które już minęły.
+export function isMissingHoursWindowOpen(dateKey: string, today = new Date()): boolean {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const todayKey = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+  const [y, m] = dateKey.split("-").map(Number);
+  // m jest indeksem miesiąca następnego (0-based), więc new Date(y, m, 10) to 10. dnia następnego miesiąca.
+  const deadline = new Date(y, m, 10);
+  const todayStart = new Date(today);
+  todayStart.setHours(0, 0, 0, 0);
+  return dateKey < todayKey && todayStart <= deadline;
+}
+
 // Tolerancja na poziomie CAŁEGO dnia (suma wszystkich zmian vs suma
 // wszystkich wpisów) — używana przez kalkulator wynagrodzeń i nocnego crona
 // anomalii godzin, które i tak porównują zbiorczy zakres dnia ze zbiorczym

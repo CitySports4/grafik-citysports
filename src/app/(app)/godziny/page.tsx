@@ -4,7 +4,7 @@ import { requireEmployee, tracksHours } from "@/lib/session";
 import { currentMonth, monthLabel, daysInMonth, toDateKey } from "@/lib/schedule-month";
 import { weekdayLabel } from "@/lib/weekdays";
 import { formatHm, shiftsAndEventWindows } from "@/lib/time";
-import { isWithinEditWindow } from "@/lib/time-entry-window";
+import { isWithinEditWindow, isMissingHoursWindowOpen } from "@/lib/time-entry-window";
 import { Card } from "@/components/Card";
 import { BackLink } from "@/components/BackLink";
 import { TimeEntryCalendar } from "./TimeEntryCalendar";
@@ -103,7 +103,7 @@ export default async function GodzinyPage({
         <p className="text-sm text-zinc-500">
           Wpisz rzeczywistą godzinę rozpoczęcia i zakończenia pracy. Można edytować w dowolnym
           momencie, ale tylko do 7 dni po danym dniu — starsze wpisy widzisz tu w całości, ale już
-          tylko do odczytu (poprawki po tym czasie robi admin).
+          tylko do odczytu (poprawki po tym czasie robi admin). Dni bez wpisu możesz uzupełnić do 10. dnia następnego miesiąca.
           {employee.allowRemoteWork && " Masz zgodę na pracę zdalną — możesz wpisać godziny dowolnego dnia, nawet bez zmiany w grafiku."}
         </p>
       </div>
@@ -135,7 +135,7 @@ export default async function GodzinyPage({
                 .map((s) => `${formatHm(s.start_time)}–${formatHm(s.end_time)}`)
                 .join(", "),
               scheduledRaw: scheduledByDate.get(dateKey) ?? [],
-              editable: isWithinEditWindow(dateKey),
+              editable: isWithinEditWindow(dateKey) || (isMissingHoursWindowOpen(dateKey) && !entriesByDate.has(dateKey)),
               entries: (entriesByDate.get(dateKey) ?? []).map((e) => ({
                 id: e.id,
                 actualStart: e.actual_start ? formatHm(e.actual_start) : "",
