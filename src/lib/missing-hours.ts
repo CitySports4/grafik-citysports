@@ -5,19 +5,25 @@ import { daysInMonth, toDateKey, monthLabel } from "@/lib/schedule-month";
 // miesiąca następnego (np. za listopad do 10.12, za grudzień do 10.01).
 export const HOURS_REMINDER_LAST_DAY = 10;
 
-// Który miesiąc ma teraz otwarte przypomnienie, albo null, gdy już po terminie.
-export function hoursReminderMonth(today = new Date()): { year: number; month: number } | null {
-  if (today.getDate() > HOURS_REMINDER_LAST_DAY) return null;
-  const prev = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-  return { year: prev.getFullYear(), month: prev.getMonth() + 1 };
+// Miesiące, za które teraz sprawdzamy brakujące godziny: bieżący (dni, które już
+// minęły) oraz poprzedni — ten tylko do 10. dnia miesiąca.
+export function hoursReminderMonths(today = new Date()): { year: number; month: number }[] {
+  const months = [{ year: today.getFullYear(), month: today.getMonth() + 1 }];
+  if (today.getDate() <= HOURS_REMINDER_LAST_DAY) {
+    const prev = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+    months.push({ year: prev.getFullYear(), month: prev.getMonth() + 1 });
+  }
+  return months;
 }
 
 // Dni danego miesiąca, w których pracownik miał zaplanowaną zmianę albo wydarzenie
 // (opublikowany grafik), a nie ma ŻADNEGO wpisu godzin. Dzień z kilkoma wpisami
 // (podzielona zmiana) nie jest brakujący.
-export async function getMissingHourDays(employeeId: string, year: number, month: number): Promise<string[]> {
+export async function getMissingHourDays(employeeId: string, year: number, month: number, beforeKey?: string): Promise<string[]> {
   const supabase = createServerSupabaseClient();
-  const dates = daysInMonth(year, month).map(toDateKey);
+  // beforeKey: tylko dni PRZED tą datą (dzisiejszy dzień jeszcze trwa, nie liczymy go).
+  const dates = daysInMonth(year, month).map(toDateKey).filter((d) => !beforeKey || d < beforeKey);
+  if (dates.length === 0) return [];
 
   const [{ data: shiftRows }, { data: eventRows }, { data: entries }] = await Promise.all([
     supabase

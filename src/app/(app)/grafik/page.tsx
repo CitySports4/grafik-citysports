@@ -9,7 +9,7 @@ import { isWithinEditWindow, EDIT_WINDOW_DAYS } from "@/lib/time-entry-window";
 import { weekdayLabel } from "@/lib/weekdays";
 import { Card } from "@/components/Card";
 import { Banner } from "@/components/Banner";
-import { hoursReminderMonth, getMissingHourDays, hoursReminderText } from "@/lib/missing-hours";
+import { hoursReminderMonths, getMissingHourDays, hoursReminderText } from "@/lib/missing-hours";
 import { ColorDot } from "@/components/ColorDot";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { EVENT_TYPE_LABELS } from "@/lib/event-types";
@@ -63,17 +63,25 @@ export default async function MyGrafikPage({
 
   // Przypomnienie o wpisie godzin za poprzedni miesiąc — tylko do 10. dnia
   // kolejnego miesiąca i tylko dla osób rozliczanych godzinowo.
-  const reminder = tracksHours ? hoursReminderMonth() : null;
-  const missingHours = reminder ? await getMissingHourDays(employee.id, reminder.year, reminder.month) : [];
-  const hoursBanner =
-    reminder && missingHours.length > 0 ? (
-      <Banner variant="warning">
-        {hoursReminderText(reminder.year, reminder.month, missingHours)}{" "}
-        <Link href={`/godziny?year=${reminder.year}&month=${reminder.month}`} className="font-bold underline">
-          Wpisz godziny →
-        </Link>
-      </Banner>
-    ) : null;
+  const todayKey = toDateKey(new Date());
+  const reminderMonths = tracksHours ? hoursReminderMonths() : [];
+  const missingByMonth = await Promise.all(
+    reminderMonths.map(async (r) => ({ ...r, missing: await getMissingHourDays(employee.id, r.year, r.month, todayKey) }))
+  );
+  const hoursBanner = (
+    <>
+      {missingByMonth
+        .filter((r) => r.missing.length > 0)
+        .map((r) => (
+          <Banner key={`${r.year}-${r.month}`} variant="warning">
+            {hoursReminderText(r.year, r.month, r.missing)}{" "}
+            <Link href={`/godziny?year=${r.year}&month=${r.month}`} className="font-bold underline">
+              Wpisz godziny →
+            </Link>
+          </Banner>
+        ))}
+    </>
+  );
 
   const scheduleMonth = await findScheduleMonth(year, month);
   const prevLink = month === 1 ? `?year=${year - 1}&month=12` : `?year=${year}&month=${month - 1}`;
