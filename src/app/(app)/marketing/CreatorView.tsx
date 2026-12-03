@@ -235,7 +235,6 @@ type ContentItem = {
   content_ig: string;
   screen_captions: string;
   what_to_record: string;
-  hashtags: string;
   to_confirm: string;
   link_utm: string;
 };
@@ -307,7 +306,7 @@ async function CreatorContent({ employeeId }: { employeeId: string }) {
   const { data } = await supabase
     .from("marketing_content")
     .select(
-      "id, title, format, scheduled_date, assignee_employee_id, status, needs_review, approved, reviewed_at, review_note, hook, content_fb, content_ig, screen_captions, what_to_record, hashtags, to_confirm, link_utm"
+      "id, title, format, scheduled_date, assignee_employee_id, status, needs_review, approved, reviewed_at, review_note, hook, content_fb, content_ig, screen_captions, what_to_record, to_confirm, link_utm"
     )
     .or(orParts.join(","))
     .order("scheduled_date", { ascending: true });
@@ -375,14 +374,13 @@ async function CreatorContent({ employeeId }: { employeeId: string }) {
           </div>
         )}
 
-        {(c.hook || c.content_fb || c.content_ig || c.hashtags || c.link_utm) && (
+        {(c.hook || c.content_fb || c.content_ig || c.link_utm) && (
           <details className="rounded-lg border border-zinc-200">
             <summary className="cursor-pointer px-2.5 py-2 text-xs font-semibold text-zinc-600 marker:content-none">📋 Tekst do publikacji ▾</summary>
             <div className="flex flex-col gap-2.5 border-t border-zinc-200 p-2.5">
               {c.hook && <CopyField name="hook" label="Haczyk" defaultValue={c.hook} />}
               {c.content_fb && <CopyField name="content_fb" label="Treść FB" defaultValue={c.content_fb} rows={4} />}
               {c.content_ig && <CopyField name="content_ig" label="Treść IG" defaultValue={c.content_ig} rows={4} />}
-              {c.hashtags && <CopyField name="hashtags" label="Hashtagi" defaultValue={c.hashtags} rows={1} />}
               {c.link_utm && <CopyField name="link_utm" label="Link (z UTM)" defaultValue={c.link_utm} rows={1} />}
             </div>
           </details>

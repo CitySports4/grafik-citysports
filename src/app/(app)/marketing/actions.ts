@@ -281,7 +281,6 @@ function readContentFields(formData: FormData) {
     content_ig: String(formData.get("content_ig") ?? "").trim(),
     screen_captions: String(formData.get("screen_captions") ?? "").trim(),
     what_to_record: String(formData.get("what_to_record") ?? "").trim(),
-    hashtags: String(formData.get("hashtags") ?? "").trim(),
     to_confirm: String(formData.get("to_confirm") ?? "").trim(),
     link_utm: String(formData.get("link_utm") ?? "").trim(),
   };
@@ -444,7 +443,6 @@ const PARTIAL_TEXT_FIELDS = [
   "content_ig",
   "screen_captions",
   "what_to_record",
-  "hashtags",
   "to_confirm",
   "link_utm",
 ] as const;

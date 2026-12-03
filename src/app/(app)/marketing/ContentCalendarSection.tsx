@@ -47,7 +47,6 @@ type ContentItem = {
   content_ig: string;
   screen_captions: string;
   what_to_record: string;
-  hashtags: string;
   to_confirm: string;
   link_utm: string;
 };
@@ -107,7 +106,7 @@ export async function ContentCalendarSection({
     supabase
       .from("marketing_content")
       .select(
-        "id, title, platform, scheduled_date, status, purpose, format, needs_review, approved, review_note, reviewed_at, notes, assignee_employee_id, project, project_id, hook, content_fb, content_ig, screen_captions, what_to_record, hashtags, to_confirm, link_utm"
+        "id, title, platform, scheduled_date, status, purpose, format, needs_review, approved, review_note, reviewed_at, notes, assignee_employee_id, project, project_id, hook, content_fb, content_ig, screen_captions, what_to_record, to_confirm, link_utm"
       )
       .gte("scheduled_date", dateKeys[0])
       .lte("scheduled_date", dateKeys[dateKeys.length - 1])

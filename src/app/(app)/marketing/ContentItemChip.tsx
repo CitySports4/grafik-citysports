@@ -51,7 +51,6 @@ type ContentItem = {
   content_ig: string;
   screen_captions: string;
   what_to_record: string;
-  hashtags: string;
   to_confirm: string;
   link_utm: string;
 };
@@ -89,7 +88,6 @@ const PARTIAL_CONTENT_KEYS = [
   "content_ig",
   "screen_captions",
   "what_to_record",
-  "hashtags",
   "to_confirm",
   "link_utm",
 ] as const;
@@ -151,7 +149,7 @@ export function ContentItemChip({
   // czeka na akceptację Krzysztofa (pendingApproval) — musi od razu widzieć
   // tekst, niezależnie od formatu.
   const poCoFilled = [item.notes, item.to_confirm].filter((v) => v.trim()).length;
-  const tekstFilled = [item.hook, item.content_fb, item.content_ig, item.hashtags, item.link_utm].filter((v) => v.trim()).length;
+  const tekstFilled = [item.hook, item.content_fb, item.content_ig, item.link_utm].filter((v) => v.trim()).length;
   const nagranieFilled = [item.screen_captions, item.what_to_record].filter((v) => v.trim()).length;
   const tekstOpen = tekstFilled > 0 || item.format === "post" || item.format === "wydarzenie_fb" || item.format === "rolka" || pendingApproval;
   const nagranieOpen = nagranieFilled > 0 || item.format === "story" || item.format === "rolka";
@@ -406,11 +404,10 @@ export function ContentItemChip({
                 <CopyField name="to_confirm" label="Do potwierdzenia" defaultValue={item.to_confirm} rows={2} />
               </AccordionSection>
 
-              <AccordionSection title="Tekst do publikacji" filledCount={tekstFilled} totalCount={5} defaultOpen={tekstOpen}>
+              <AccordionSection title="Tekst do publikacji" filledCount={tekstFilled} totalCount={4} defaultOpen={tekstOpen}>
                 <CopyField name="hook" label="Haczyk" defaultValue={item.hook} />
                 <CopyField name="content_fb" label="Treść FB" defaultValue={item.content_fb} rows={4} />
                 <CopyField name="content_ig" label="Treść IG" defaultValue={item.content_ig} rows={4} />
-                <CopyField name="hashtags" label="Hashtagi" defaultValue={item.hashtags} rows={1} />
                 <CopyField name="link_utm" label="Link (z UTM)" defaultValue={item.link_utm} rows={1} />
               </AccordionSection>
 
