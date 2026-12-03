@@ -8,7 +8,6 @@ import { minutesToTime } from "@/lib/personal-training";
 import { isWithinEditWindow, EDIT_WINDOW_DAYS } from "@/lib/time-entry-window";
 import { weekdayLabel } from "@/lib/weekdays";
 import { Card } from "@/components/Card";
-import { Banner } from "@/components/Banner";
 import { hoursReminderMonths, getMissingHourDays, hoursReminderText } from "@/lib/missing-hours";
 import { ColorDot } from "@/components/ColorDot";
 import { ConfirmButton } from "@/components/ConfirmButton";
@@ -73,12 +72,16 @@ export default async function MyGrafikPage({
       {missingByMonth
         .filter((r) => r.missing.length > 0)
         .map((r) => (
-          <Banner key={`${r.year}-${r.month}`} variant="warning">
+          <div
+            key={`${r.year}-${r.month}`}
+            role="alert"
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border-2 border-red-700 bg-red-600 p-3 text-sm font-bold text-white shadow-md"
+          >
             {hoursReminderText(r.year, r.month, r.missing)}{" "}
-            <Link href={`/godziny?year=${r.year}&month=${r.month}`} className="font-bold underline">
+            <Link href={`/godziny?year=${r.year}&month=${r.month}`} className="rounded-lg bg-white px-2.5 py-1 font-bold text-red-700 underline hover:bg-red-50">
               Wpisz godziny →
             </Link>
-          </Banner>
+          </div>
         ))}
     </>
   );
