@@ -256,6 +256,7 @@ export async function createPersonalTrainingSession(formData: FormData): Promise
     const durationMinutes = Number(formData.get("duration_minutes"));
     const clientCount = Number(formData.get("client_count"));
     const clientName = String(formData.get("client_name") ?? "").trim() || null;
+    const isTrial = formData.get("is_trial") === "on";
     const repeat = formData.get("repeat") === "on";
     const repeatUntil = String(formData.get("repeat_until") ?? "") || null;
     const repeatCountRaw = String(formData.get("repeat_count") ?? "") || null;
@@ -309,7 +310,9 @@ export async function createPersonalTrainingSession(formData: FormData): Promise
       duration_minutes: durationMinutes,
       client_count: clientCount,
       client_name: clientName,
-      rate_per_person_snapshot: settings.rate_per_person,
+      is_trial: isTrial,
+      // Trening próbny = 0 zł (promocja dla nowego klienta), więc nie wchodzi do rozliczenia.
+      rate_per_person_snapshot: isTrial ? 0 : settings.rate_per_person,
     }));
 
     const { error } = await supabase.from("personal_training_session").insert(rows);
@@ -544,7 +547,8 @@ export async function cancelPersonalTrainingSession(formData: FormData) {
   const { error } = await supabase.from("personal_training_session").update({ status: "cancelled" }).eq("id", id);
   if (error) throw new Error(dbErrorMessage(error));
 
-  if (session.is_settled) {
+  // Odwołany trening próbny (0 zł) nie tworzy kredytu.
+  if (session.is_settled && sessionAmount(session.rate_per_person_snapshot, session.client_count) > 0) {
     const dateLabel = new Date(session.date + "T00:00:00").toLocaleDateString("pl-PL", { day: "numeric", month: "short" });
     const amount = sessionAmount(session.rate_per_person_snapshot, session.client_count);
     await supabase.from("personal_training_credit").insert({

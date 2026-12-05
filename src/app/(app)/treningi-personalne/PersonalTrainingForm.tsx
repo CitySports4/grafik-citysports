@@ -55,6 +55,7 @@ export function NewPersonalTrainingForm({
   const [clientCount, setClientCount] = useState(1);
   const [clientName, setClientName] = useState("");
   const [repeat, setRepeat] = useState(false);
+  const [isTrial, setIsTrial] = useState(false);
   const [repeatMode, setRepeatMode] = useState<"until" | "count">("until");
   const [repeatUntil, setRepeatUntil] = useState("");
   const [repeatCount, setRepeatCount] = useState("");
@@ -153,6 +154,7 @@ export function NewPersonalTrainingForm({
       fd.set("duration_minutes", String(durationMinutes));
       fd.set("client_count", String(effectiveClientCount));
       fd.set("client_name", clientName);
+      if (isTrial) fd.set("is_trial", "on");
       if (repeat) {
         fd.set("repeat", "on");
         if (repeatMode === "until") fd.set("repeat_until", repeatUntil);
@@ -169,6 +171,7 @@ export function NewPersonalTrainingForm({
       setClientName("");
       setClientCount(1);
       setRepeat(false);
+      setIsTrial(false);
       setSavedFlash(true);
       setTimeout(() => setSavedFlash(false), 2500);
     } catch (err) {
@@ -306,6 +309,10 @@ export function NewPersonalTrainingForm({
         <label className={LABEL}>Imię klienta (widoczne tylko dla Ciebie, opcjonalnie)</label>
         <input value={clientName} onChange={(e) => setClientName(e.target.value)} className={INPUT} />
       </div>
+      <label className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-semibold text-emerald-800">
+        <input type="checkbox" checked={isTrial} onChange={(e) => setIsTrial(e.target.checked)} className="h-3.5 w-3.5" />
+        Trening próbny — 0 zł dla nowego klienta (nie wlicza się do rozliczenia)
+      </label>
       <div className="flex flex-col gap-2 rounded-lg border border-zinc-200 bg-white p-2.5">
         <label className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700">
           <input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} className="h-3.5 w-3.5" />
