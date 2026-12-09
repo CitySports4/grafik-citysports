@@ -23,8 +23,28 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
+/**
+ * Odstęp po obu stronach linii zgięcia (wydruk, nie plik szablonu).
+ * Bez niego napis „zegnij tutaj” przylega do górnej karty i wygląda jak jej część.
+ * Wiersz 4 mm nad i pod wierszem zgięcia; linia zgięcia nadal jest na środku
+ * (print/PrintSheet.tsx kompensuje to paddingiem góra).
+ */
+const FOLD_GAP_MM = 4;
+
+export function withFoldGap(html: string): string {
+  return html
+    .replace(
+      /<tr>\s*<td style="height: 9\.9mm;/,
+      `<tr><td style="height: ${FOLD_GAP_MM}mm;"> </td></tr>\n<tr>\n<td style="height: 9.9mm;`,
+    )
+    .replace(
+      /(<\/tr>)(\s*<tr>\s*<td style="height: 180mm; background: rgba\(246)/,
+      `$1<tr><td style="height: ${FOLD_GAP_MM}mm;"> </td></tr>$2`,
+    );
+}
+
 export function fillVoucherTemplate(kind: VoucherKind, vars: PrintVars): string {
-  const template = kind === "fitness" ? FITNESS_TEMPLATE : KORTY_TEMPLATE;
+  const template = withFoldGap(kind === "fitness" ? FITNESS_TEMPLATE : KORTY_TEMPLATE);
   const values: Record<string, string> = {
     KARNET: escapeHtml(vars.KARNET ?? ""),
     SPORT: escapeHtml(vars.SPORT ?? ""),
