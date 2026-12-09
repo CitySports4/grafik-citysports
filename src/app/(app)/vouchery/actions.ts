@@ -75,33 +75,39 @@ export async function draftVoucher(input: SaleInput): Promise<VoucherDraft> {
   return { kind: "korty", voucherTypeId: null, sport: sport.key, amount: input.amount, code, expiresKey };
 }
 
-/** Zapis vouchera po „Wydrukowane i wręczone” — status do_aktywacji. */
-export async function saveVoucher(draft: VoucherDraft): Promise<{ id: string }> {
-  const employee = await requireVoucherUser();
-  if (!CODE_PATTERN.test(draft.code)) throw new Error("Nieprawidłowy kod.");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.expiresKey)) throw new Error("Nieprawidłowa data ważności.");
-  if (draft.kind === "korty" && (!draft.sport || !draft.amount)) throw new Error("Brak sportu lub kwoty.");
-  if (draft.kind === "fitness" && !draft.voucherTypeId) throw new Error("Brak karnetu.");
-  if (await codeTaken(draft.code)) throw new Error("Ten kod już istnieje — wygeneruj nowy.");
+export type SaveResult = { ok: true; id: string } | { ok: false; error: string };
 
-  const supabase = createServerSupabaseClient();
-  const { data, error } = await supabase
-    .from("vouchers")
-    .insert({
-      kind: draft.kind,
-      voucher_type_id: draft.voucherTypeId,
-      sport: draft.sport,
-      amount: draft.amount,
-      code: draft.code,
-      expires_at: draft.expiresKey,
-      sold_by_employee_id: employee.id,
-      status: "do_aktywacji",
-    })
-    .select("id")
-    .single();
-  if (error) throw new Error(error.message);
-  revalidatePath("/vouchery");
-  return { id: data.id as string };
+/** Zapis vouchera po „Wydrukowane i wręczone” — status do_aktywacji. Zwraca wynik zamiast rzucać wyjątek, żeby komunikat błędu dotarł do przeglądarki także w buildzie produkcyjnym. */
+export async function saveVoucher(draft: VoucherDraft): Promise<SaveResult> {
+  try {
+    const employee = await requireVoucherUser();
+    if (!CODE_PATTERN.test(draft.code)) return { ok: false, error: "Nieprawidłowy kod." };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.expiresKey)) return { ok: false, error: "Nieprawidłowa data ważności." };
+    if (draft.kind === "korty" && (!draft.sport || !draft.amount)) return { ok: false, error: "Brak sportu lub kwoty." };
+    if (draft.kind === "fitness" && !draft.voucherTypeId) return { ok: false, error: "Brak karnetu." };
+    if (await codeTaken(draft.code)) return { ok: false, error: "Ten kod już istnieje — wygeneruj nowy." };
+
+    const supabase = createServerSupabaseClient();
+    const { data, error } = await supabase
+      .from("vouchers")
+      .insert({
+        kind: draft.kind,
+        voucher_type_id: draft.voucherTypeId,
+        sport: draft.sport,
+        amount: draft.amount,
+        code: draft.code,
+        expires_at: draft.expiresKey,
+        sold_by_employee_id: employee.id,
+        status: "do_aktywacji",
+      })
+      .select("id")
+      .single();
+    if (error) return { ok: false, error: `Baza: ${error.message}` };
+    revalidatePath("/vouchery");
+    return { ok: true, id: data.id as string };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Nieznany błąd zapisu." };
+  }
 }
 
 export async function markActivated(id: string): Promise<void> {

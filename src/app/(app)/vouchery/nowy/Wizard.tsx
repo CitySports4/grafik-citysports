@@ -100,8 +100,12 @@ export function VoucherWizard({ types, fitnessSteps, kortySteps }: Props) {
     startTransition(async () => {
       try {
         const result = await saveVoucher(draft);
-        setSavedId(result.id);
-        setStep(4);
+        if (result.ok) {
+          setSavedId(result.id);
+          setStep(4);
+        } else {
+          setError(result.error);
+        }
       } catch (e) {
         setError(e instanceof Error ? e.message : "Nie udało się zapisać vouchera.");
       }
