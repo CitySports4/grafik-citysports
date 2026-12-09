@@ -22,7 +22,7 @@ const isServer = () => false;
 
 const PRINT_CSS = `
 #voucher-print-sheet { position: relative; width: 210mm; height: 297mm; max-width: 100%; overflow: hidden; background: #fff; }
-#voucher-print-sheet .voucher-scale { width: 300mm; zoom: 0.65; }
+#voucher-print-sheet .voucher-scale { width: 323mm; zoom: 0.65; }
 #voucher-print-root { display: none; }
 #voucher-print-root, #voucher-print-root * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 @media print {
@@ -30,7 +30,7 @@ const PRINT_CSS = `
   html, body { background: #fff !important; height: 296mm !important; max-height: 296mm !important; min-height: 0 !important; overflow: hidden !important; }
   body > *:not(#voucher-print-root) { display: none !important; }
   #voucher-print-root { display: block !important; position: absolute; left: 0; top: 0; width: 210mm; height: 296mm; padding-top: 18.5mm; box-sizing: border-box; overflow: hidden; background: #fff; page-break-after: avoid; break-after: avoid; }
-  #voucher-print-root .voucher-scale { width: 300mm; zoom: 0.65; }
+  #voucher-print-root .voucher-scale { width: 323mm; zoom: 0.65; }
 }
 `;
 
