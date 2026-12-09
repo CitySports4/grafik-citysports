@@ -23,28 +23,38 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-/**
- * Odstęp po obu stronach linii zgięcia (wydruk, nie plik szablonu).
- * Bez niego napis „zegnij tutaj” przylega do górnej karty i wygląda jak jej część.
- * Wiersz 4 mm nad i pod wierszem zgięcia; linia zgięcia nadal jest na środku
- * (print/PrintSheet.tsx kompensuje to paddingiem góra).
- */
-const FOLD_GAP_MM = 4;
+// Wydruk to jedna strona A4 pionowo podzielona na dwie połowy po 148 mm:
+// górna sekcja (karta z logo) i dolna sekcja (karta z kodem). Każda karta jest
+// wyśrodkowana w swojej połowie, a linia „zegnij tutaj” leży dokładnie na
+// środku strony. Stąd szablon trzeba rozciąć na trzy części: górna karta,
+// wiersz zgięcia i dolna karta. Style pozycjonowania są w PrintSheet.tsx.
+const FOLD_ROW_RE = /<tr>\s*<td style="height: 9\.9mm;[\s\S]*?<\/tr>/;
+const SPACER_11MM_RE = /<tr>\s*<td style="height: 11mm;"> <\/td>\s*<\/tr>/;
 
-export function withFoldGap(html: string): string {
-  return html
-    .replace(
-      /<tr>\s*<td style="height: 9\.9mm;/,
-      `<tr><td style="height: ${FOLD_GAP_MM}mm;"> </td></tr>\n<tr>\n<td style="height: 9.9mm;`,
-    )
-    .replace(
-      /(<\/tr>)(\s*<tr>\s*<td style="height: 180mm; background: rgba\(246)/,
-      `$1<tr><td style="height: ${FOLD_GAP_MM}mm;"> </td></tr>$2`,
-    );
+export function splitVoucherTemplate(template: string): string {
+  const match = template.match(FOLD_ROW_RE);
+  if (!match || match.index === undefined) {
+    throw new Error("Szablon vouchera nie ma wiersza zgięcia.");
+  }
+  const foldRow = match[0];
+  const head = template.slice(0, match.index);
+  const tail = template.slice(match.index + foldRow.length);
+  const tableOpen = template.slice(0, template.indexOf("<tbody>") + "<tbody>".length);
+  const tableClose = "</tbody></table>";
+
+  const topTable = `${head.replace(SPACER_11MM_RE, "")}${tableClose}`;
+  const foldTable = `${tableOpen}${foldRow}${tableClose}`;
+  const bottomTable = `${tableOpen}${tail}`;
+
+  return (
+    `<div class="vp-half vp-top"><div class="vp-scale">${topTable}</div></div>` +
+    `<div class="vp-fold"><div class="vp-scale">${foldTable}</div></div>` +
+    `<div class="vp-half vp-bottom"><div class="vp-scale">${bottomTable}</div></div>`
+  );
 }
 
 export function fillVoucherTemplate(kind: VoucherKind, vars: PrintVars): string {
-  const template = withFoldGap(kind === "fitness" ? FITNESS_TEMPLATE : KORTY_TEMPLATE);
+  const template = splitVoucherTemplate(kind === "fitness" ? FITNESS_TEMPLATE : KORTY_TEMPLATE);
   const values: Record<string, string> = {
     KARNET: escapeHtml(vars.KARNET ?? ""),
     SPORT: escapeHtml(vars.SPORT ?? ""),
