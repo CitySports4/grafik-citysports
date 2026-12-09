@@ -1,24 +1,42 @@
 "use client";
 
-// Podgląd i wydruk vouchera (spec pkt 4). Szablony są w rozmiarze ×1,42 —
-// całość (ok. 381 mm) skalujemy do 70%, czyli ok. 267 mm, i mieści się na
-// jednej stronie A4 (297 mm). Skalowanie przez transform, nie zoom — zoom
-// nie był stosowany w podglądzie wydruku i całość rozlewała się na 2 strony.
+import { useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+
+// true tylko po stronie przeglądarki (na serwerze portal do body nie istnieje).
+const subscribeNoop = () => () => {};
+const isBrowser = () => true;
+const isServer = () => false;
+
+// Podgląd i wydruk vouchera (spec pkt 4). Szablony są w rozmiarze ×1,42:
+// całość (ok. 381 mm) zmniejszamy zoomem do 70%, czyli ok. 267 mm w układzie.
+//
+// Wydruk idzie z osobnego kontenera doklejonego do <body> — tylko on jest
+// widoczny przy drukowaniu, a reszta strony aplikacji jest ukryta z
+// display:none (a nie visibility), żeby nie zajmowała miejsca i nie tworzyła
+// pustych stron.
+//
+// Zgięcie: w szablonie linia zgięcia jest na 196 mm (w pełnej skali); po
+// zoomie 0,7 to 137 mm. Środek A4 to 148,5 mm, więc dodajemy 11,3 mm odstępu
+// u góry, żeby linia wypadła dokładnie na środku.
 
 const PRINT_CSS = `
 #voucher-print-sheet { position: relative; width: 210mm; height: 297mm; max-width: 100%; overflow: hidden; background: #fff; }
 #voucher-print-sheet .voucher-scale { width: 300mm; zoom: 0.7; }
-#voucher-print-sheet, #voucher-print-sheet * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+#voucher-print-root { display: none; }
+#voucher-print-root, #voucher-print-root * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 @media print {
   @page { size: A4; margin: 0; }
-  html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
-  body * { visibility: hidden !important; }
-  #voucher-print-sheet, #voucher-print-sheet * { visibility: visible !important; }
-  #voucher-print-sheet { position: absolute; left: 0; top: 0; margin: 0; padding: 0; max-width: none; }
+  html, body { background: #fff !important; height: auto !important; overflow: visible !important; }
+  body > *:not(#voucher-print-root) { display: none !important; }
+  #voucher-print-root { display: block !important; position: absolute; left: 0; top: 0; width: 210mm; height: 297mm; padding-top: 11.3mm; box-sizing: border-box; overflow: hidden; background: #fff; }
+  #voucher-print-root .voucher-scale { width: 300mm; zoom: 0.7; }
 }
 `;
 
 export function PrintSheet({ html }: { html: string }) {
+  const onBrowser = useSyncExternalStore(subscribeNoop, isBrowser, isServer);
+
   return (
     <div className="flex flex-col gap-3">
       <style dangerouslySetInnerHTML={{ __html: PRINT_CSS }} />
@@ -31,11 +49,18 @@ export function PrintSheet({ html }: { html: string }) {
           Drukuj
         </button>
       </div>
-      <div className="overflow-x-auto rounded-2xl bg-zinc-100 p-4 print:overflow-visible print:bg-white print:p-0">
+      <div className="overflow-x-auto rounded-2xl bg-zinc-100 p-4 print:hidden">
         <div id="voucher-print-sheet" className="mx-auto">
           <div className="voucher-scale" dangerouslySetInnerHTML={{ __html: html }} />
         </div>
       </div>
+      {onBrowser &&
+        createPortal(
+          <div id="voucher-print-root">
+            <div className="voucher-scale" dangerouslySetInnerHTML={{ __html: html }} />
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
