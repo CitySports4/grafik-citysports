@@ -17,7 +17,7 @@ type Props = {
   sportOptions: { key: string; label: string }[];
 };
 
-export function ActivationPanel({ voucherId, status, code, kind, currentSport, steps, sportOptions }: Props) {
+export function ActivationPanel({ voucherId, status, code, kind, currentSport, steps, sportOptions, base }: Props & { base: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -153,7 +153,7 @@ export function ActivationPanel({ voucherId, status, code, kind, currentSport, s
                   setError(null);
                   try {
                     const result = await exchangeSport(voucherId, newSport);
-                    router.push(`/vouchery/${result.id}`);
+                    router.push(`${base}/${result.id}`);
                   } catch (e) {
                     setError(e instanceof Error ? e.message : "Nie udało się wymienić sportu.");
                   }

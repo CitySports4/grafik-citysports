@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase";
 import { getSessionEmployee, type SessionEmployee } from "@/lib/session";
+import { hasKioskSession } from "@/lib/kiosk-session";
 import { canUseVouchers } from "@/lib/vouchers/access";
 import { KORTY_AMOUNTS, KORTY_SPORTS, expiryKey, fitnessCode, kortyCode } from "@/lib/vouchers/codes";
 import { todayKey } from "./data";
@@ -12,7 +13,9 @@ import { todayKey } from "./data";
 const CODE_PATTERN = /^[A-Z0-9]{6,20}$/;
 const MAX_CODE_TRIES = 10;
 
-async function requireVoucherUser(): Promise<SessionEmployee> {
+/** Admin (konto pracownika) albo stanowisko recepcji (kiosk, bez pracownika → null). */
+async function requireVoucherUser(): Promise<SessionEmployee | null> {
+  if (await hasKioskSession()) return null;
   const employee = await getSessionEmployee();
   if (!employee || !canUseVouchers(employee)) {
     throw new Error("Brak uprawnień do voucherów.");
@@ -97,13 +100,14 @@ export async function saveVoucher(draft: VoucherDraft): Promise<SaveResult> {
         amount: draft.amount,
         code: draft.code,
         expires_at: draft.expiresKey,
-        sold_by_employee_id: employee.id,
+        sold_by_employee_id: employee?.id ?? null,
         status: "do_aktywacji",
       })
       .select("id")
       .single();
     if (error) return { ok: false, error: `Baza: ${error.message}` };
     revalidatePath("/vouchery");
+  revalidatePath("/recepcja/vouchery");
     return { ok: true, id: data.id as string };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Nieznany błąd zapisu." };
@@ -116,11 +120,12 @@ export async function markActivated(id: string): Promise<void> {
   const now = new Date().toISOString();
   const { error } = await supabase
     .from("vouchers")
-    .update({ status: "aktywny", activated_at: now, activated_by_employee_id: employee.id, status_changed_at: now })
+    .update({ status: "aktywny", activated_at: now, activated_by_employee_id: employee?.id ?? null, status_changed_at: now })
     .eq("id", id)
     .eq("status", "do_aktywacji");
   if (error) throw new Error(error.message);
   revalidatePath("/vouchery");
+  revalidatePath("/recepcja/vouchery");
   revalidatePath(`/vouchery/${id}`);
 }
 
@@ -134,6 +139,7 @@ export async function markUsed(id: string): Promise<void> {
     .eq("status", "aktywny");
   if (error) throw new Error(error.message);
   revalidatePath("/vouchery");
+  revalidatePath("/recepcja/vouchery");
   revalidatePath(`/vouchery/${id}`);
 }
 
@@ -149,6 +155,7 @@ export async function cancelVoucher(id: string, note: string): Promise<void> {
     .neq("status", "anulowany");
   if (error) throw new Error(error.message);
   revalidatePath("/vouchery");
+  revalidatePath("/recepcja/vouchery");
   revalidatePath(`/vouchery/${id}`);
 }
 
@@ -181,7 +188,7 @@ export async function exchangeSport(id: string, newSportKey: string): Promise<{ 
       amount: old.amount,
       code: newCode,
       expires_at: old.expires_at,
-      sold_by_employee_id: employee.id,
+      sold_by_employee_id: employee?.id ?? null,
       status: "do_aktywacji",
     })
     .select("id")
@@ -200,6 +207,7 @@ export async function exchangeSport(id: string, newSportKey: string): Promise<{ 
   if (updateError) throw new Error(updateError.message);
 
   revalidatePath("/vouchery");
+  revalidatePath("/recepcja/vouchery");
   revalidatePath(`/vouchery/${id}`);
   return { id: created.id as string, code: newCode };
 }

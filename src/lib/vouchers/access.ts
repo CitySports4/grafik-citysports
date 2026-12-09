@@ -1,6 +1,7 @@
 import type { SessionEmployee } from "@/lib/session";
 
-// Spec pkt 1: zakładka Vouchery dla recepcji i admina (nie w /marketing).
+// Vouchery: wyłącznie admin (konta pracowników). Stanowisko recepcji (wspólne,
+// PIN kiosku) ma dostęp osobno, przez /recepcja/vouchery.
 export function canUseVouchers(employee: SessionEmployee): boolean {
-  return employee.roles.includes("recepcja") || employee.roles.includes("admin");
+  return employee.roles.includes("admin");
 }

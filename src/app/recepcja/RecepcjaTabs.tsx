@@ -8,6 +8,7 @@ const TABS = [
   { href: "/recepcja", label: "Grafik pracy" },
   { href: "/recepcja/treningi", label: "Treningi personalne" },
   { href: "/recepcja/zajecia-dzieci", label: "Zajęcia dla dzieci" },
+  { href: "/recepcja/vouchery", label: "Vouchery" },
   { href: "/recepcja/kasa", label: "Kasa" },
 ].filter((t) => CLEANING_MODULE_ENABLED || t.href !== "/recepcja/zadania");
 

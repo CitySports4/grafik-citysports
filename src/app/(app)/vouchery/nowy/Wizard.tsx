@@ -22,7 +22,7 @@ type Step = 1 | 2 | 3 | 4;
 // Ostatni checkbox kroku 2 jest stały (spec pkt 2): potwierdzenie płatności.
 const PAID_CHECKBOX = "Klient zapłacił";
 
-export function VoucherWizard({ types, fitnessSteps, kortySteps }: Props) {
+export function VoucherWizard({ types, fitnessSteps, kortySteps, base }: Props & { base: string }) {
   const [step, setStep] = useState<Step>(1);
   const [kind, setKind] = useState<VoucherKind>("fitness");
   const [typeId, setTypeId] = useState<string | null>(null);
@@ -302,7 +302,7 @@ export function VoucherWizard({ types, fitnessSteps, kortySteps }: Props) {
               Sprzedaj kolejny
             </button>
             <Link
-              href={`/vouchery/${savedId}`}
+              href={`${base}/${savedId}`}
               className="inline-flex min-h-11 items-center rounded-xl bg-brand-orange-cta px-6 text-sm font-bold text-white hover:opacity-90"
             >
               Aktywuj teraz
