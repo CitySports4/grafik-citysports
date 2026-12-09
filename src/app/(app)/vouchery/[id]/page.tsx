@@ -30,15 +30,16 @@ export default async function VoucherDetailPage({ params }: { params: Promise<{ 
   const sportLabel = voucher.kind === "korty" ? (sport?.label ?? voucher.sport ?? "") : "";
   const expiryLabel = formatPlDate(voucher.expires_at);
 
-  const steps = (await listInstructions(voucher.kind, "aktywacja")).map((s) =>
-    fillInstructionText(s.body, {
+  const steps = (await listInstructions(voucher.kind, "aktywacja")).map((s) => ({
+    text: fillInstructionText(s.body, {
       promocja: voucher.voucher_type?.efitness_promo ?? "",
       kod: voucher.code,
       sport: sportLabel,
       kwota: voucher.amount ?? "",
       data_waznosci: expiryLabel,
     }),
-  );
+    images: s.images ?? [],
+  }));
 
   const title =
     voucher.kind === "korty"

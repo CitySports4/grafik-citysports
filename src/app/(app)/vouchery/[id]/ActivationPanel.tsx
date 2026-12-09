@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { Card } from "@/components/Card";
 import { Banner } from "@/components/Banner";
 import { markActivated, markUsed, cancelVoucher, exchangeSport } from "../actions";
+import { StepImages } from "../StepImages";
 
 type Props = {
   voucherId: string;
@@ -12,7 +13,7 @@ type Props = {
   code: string;
   kind: "fitness" | "korty";
   currentSport: string | null;
-  steps: string[];
+  steps: { text: string; images: string[] }[];
   sportOptions: { key: string; label: string }[];
 };
 
@@ -78,7 +79,10 @@ export function ActivationPanel({ voucherId, status, code, kind, currentSport, s
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-orange text-xs font-bold text-white">
                   {i + 1}
                 </span>
-                <span>{step}</span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span>{step.text}</span>
+                  <StepImages images={step.images} />
+                </span>
               </li>
             ))}
           </ol>

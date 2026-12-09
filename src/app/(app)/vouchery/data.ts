@@ -41,7 +41,7 @@ export type VoucherTypeRow = {
   efitness_promo: string | null;
 };
 
-export type InstructionRow = { step_no: number; body: string };
+export type InstructionRow = { step_no: number; body: string; images: string[] };
 
 const VOUCHER_SELECT =
   "id, kind, voucher_type_id, sport, amount, code, sold_at, expires_at, status, activated_at, note, replaced_by_id, " +
@@ -112,7 +112,7 @@ export async function listInstructions(kind: "fitness" | "korty", stage: "sprzed
   const supabase = createServerSupabaseClient();
   const { data, error } = await supabase
     .from("voucher_instructions")
-    .select("step_no, body")
+    .select("step_no, body, images")
     .eq("kind", kind)
     .eq("stage", stage)
     .order("step_no");

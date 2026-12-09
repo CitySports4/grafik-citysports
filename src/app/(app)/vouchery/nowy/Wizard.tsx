@@ -9,6 +9,7 @@ import { fillVoucherTemplate, fillInstructionText, type VoucherKind } from "@/li
 import type { InstructionRow, VoucherTypeRow } from "../data";
 import { draftVoucher, saveVoucher, type VoucherDraft } from "../actions";
 import { PrintSheet } from "../PrintSheet";
+import { StepImages } from "../StepImages";
 
 type Props = {
   types: VoucherTypeRow[];
@@ -37,24 +38,24 @@ export function VoucherWizard({ types, fitnessSteps, kortySteps }: Props) {
   const selectedType = fitnessTypes.find((t) => t.id === typeId) ?? null;
   const sport = KORTY_SPORTS.find((s) => s.key === sportKey) ?? KORTY_SPORTS[0];
 
-  const saleSteps: string[] =
+  const saleSteps: { text: string; images: string[] }[] =
     kind === "fitness"
-      ? [
-          ...fitnessSteps.map((s) =>
-            fillInstructionText(s.body, {
-              artykul: selectedType?.efitness_article ?? "",
-              cena: selectedType?.price ?? "",
-            }),
-          ),
-        ]
-      : kortySteps.map((s) =>
-          fillInstructionText(s.body, {
+      ? fitnessSteps.map((s) => ({
+          text: fillInstructionText(s.body, {
+            artykul: selectedType?.efitness_article ?? "",
+            cena: selectedType?.price ?? "",
+          }),
+          images: s.images ?? [],
+        }))
+      : kortySteps.map((s) => ({
+          text: fillInstructionText(s.body, {
             rabat: KORTY_ARTICLE_PRICE - amount,
             kwota: amount,
           }),
-        );
+          images: s.images ?? [],
+        }));
 
-  const checklist = [...saleSteps, PAID_CHECKBOX];
+  const checklist = [...saleSteps, { text: PAID_CHECKBOX, images: [] as string[] }];
   const allChecked = checklist.length > 0 && checks.length === checklist.length && checks.every(Boolean);
 
   function chooseKind(next: VoucherKind) {
@@ -232,7 +233,7 @@ export function VoucherWizard({ types, fitnessSteps, kortySteps }: Props) {
         <Card className="flex flex-col gap-4">
           <p className="text-sm text-zinc-600">Wykonaj kroki w eFitness, zaznaczając każdy z nich.</p>
           <ul className="flex flex-col gap-2">
-            {checklist.map((text, i) => (
+            {checklist.map((item, i) => (
               <li key={i}>
                 <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-zinc-200 bg-white p-3 text-sm text-brand-navy">
                   <input
@@ -241,7 +242,10 @@ export function VoucherWizard({ types, fitnessSteps, kortySteps }: Props) {
                     onChange={() => toggle(i)}
                     className="mt-0.5 h-5 w-5 shrink-0 accent-brand-orange"
                   />
-                  <span>{text}</span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span>{item.text}</span>
+                    <StepImages images={item.images} />
+                  </span>
                 </label>
               </li>
             ))}
