@@ -30,6 +30,9 @@ const PRINT_CSS = `
 #voucher-print-sheet .vp-scale { width: 323mm; zoom: 0.65; }
 #voucher-print-sheet .vp-fold { position: absolute; left: 0; top: 148mm; width: 210mm; }
 #voucher-print-sheet .vp-fold .vp-scale { width: 323mm; zoom: 0.65; }
+/* Niebieska karta z logo: wyższa (ok. 140 mm na wydruku zamiast 117 mm), żeby
+   zajmowała górną połowę i nie zostawiała dużych odstępów nad i pod nią. */
+.vp-top [style*="height: 180mm"] { height: 215mm !important; }
 #voucher-print-root { display: none; }
 #voucher-print-root, #voucher-print-root * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 @media print {
