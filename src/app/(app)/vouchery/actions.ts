@@ -7,9 +7,9 @@ import { canUseVouchers } from "@/lib/vouchers/access";
 import { KORTY_AMOUNTS, KORTY_SPORTS, expiryKey, fitnessCode, kortyCode } from "@/lib/vouchers/codes";
 import { todayKey } from "./data";
 
-// Prefiksy karnetów (O30, ONS, SPO, SOC) zawierają literę O, więc wzorzec ją przepuszcza;
-// losowe znaki i tak pochodzą z alfabetu bez O, 0, 1, I, L.
-const CODE_PATTERN = /^[A-Z2-9]{6,20}$/;
+// Prefiksy karnetów mogą zawierać O i cyfry (O30, O180, S4W) — wzorzec je przepuszcza.
+// Losowe znaki pochodzą z alfabetu bez 0, 1, I, L, O (codes.ts).
+const CODE_PATTERN = /^[A-Z0-9]{6,20}$/;
 const MAX_CODE_TRIES = 10;
 
 async function requireVoucherUser(): Promise<SessionEmployee> {
