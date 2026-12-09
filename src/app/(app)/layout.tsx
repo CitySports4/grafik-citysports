@@ -4,8 +4,10 @@ import Image from "next/image";
 import { CLEANING_MODULE_ENABLED } from "@/lib/features";
 import { getSessionEmployee, isPersonalTrainerOnly, canPreviewPersonalTraining, canAccessMarketing, canAccessKasa, isContentCreator } from "@/lib/session";
 import { MainContainer } from "@/components/MainContainer";
+import { canUseVouchers } from "@/lib/vouchers/access";
 import { AppNavTabs } from "./AppNavTabs";
 import { logout } from "./actions";
+import { countPendingActivation } from "./vouchery/data";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const employee = await getSessionEmployee();
@@ -60,6 +62,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // /marketing. Dawny osobny link "Wydarzenia" (/projekty) zniknął —
   // Wydarzenia i kampanie to teraz zakładka WEWNĄTRZ Marketingu (migracja
   // 0075), nie osobna sekcja nawigacji.
+  // Vouchery: recepcja i admin (spec pkt 1). Liczba w nawiasie = vouchery
+  // czekające na aktywację (badge z specyfikacji).
+  if (canUseVouchers(employee)) {
+    const pendingVouchers = await countPendingActivation();
+    trailingLinks.push({ href: "/vouchery", label: pendingVouchers > 0 ? `Vouchery (${pendingVouchers})` : "Vouchery" });
+  }
   if (canAccessMarketing(employee) || isContentCreator(employee)) trailingLinks.push({ href: "/marketing", label: "Marketing" });
   if (canAccessKasa(employee)) trailingLinks.push({ href: "/kasa", label: "Kasa" });
   if (employee.roles.includes("admin")) trailingLinks.push({ href: "/admin", label: "Panel admina" });

@@ -89,3 +89,27 @@ Ostatni checkbox „Kod założony” → status `aktywny`, zapis `activated_at`
 - Aktywacja fitness i korty przechodzi do końca; badge znika po aktywacji.
 - Admin zmienia treść kroku bez wdrożenia.
 - Brak danych osobowych w bazie; RLS na nowych tabelach.
+
+---
+
+## Status wdrożenia (dev)
+
+Zrobione w kodzie:
+- `supabase/migrations/0084_vouchers.sql` — tabele `voucher_types`, `voucher_instructions`, `vouchers`, RLS włączone, seed (8 karnetów fitness, 3 sporty na korty, kroki sprzedaży i aktywacji). **Jeszcze nie zastosowana w bazie** (automatyczne zastosowanie zablokowano; do uruchomienia po akceptacji SQL).
+- `src/lib/vouchers/` — kody i daty (`codes.ts`), podstawianie szablonów i kroków (`fill.ts`), szablony wydruku jako moduł TS (`templates.ts`, logo z `public/`), rola (`access.ts`: recepcja i admin).
+- `src/app/(app)/vouchery/` — lista z filtrami i podsumowaniem miesiąca, kreator „Sprzedaj voucher” (`nowy/`), aktywacja i akcje (`[id]/`), ponowny wydruk (`[id]/wydruk`), akcje serwerowe (`actions.ts`).
+- Nawigacja: zakładka „Vouchery” z liczbą vouchery do aktywacji (recepcja i admin).
+
+Decyzje w kodzie:
+- Statusy w bazie bez polskich znaków; w interfejsie po polsku.
+- „Wygasł” wyliczany z daty ważności (nie zapisywany w bazie).
+- „Wymień sport”: stary kod → `anulowany` z notatką „wymieniony na {kod}”, nowy kod to osobny rekord.
+- Szablony HTML z `src/lib/vouchers/templates/` zastąpione modułem `templates.ts` (pliki `.html` usunięte z repo).
+
+Nie zrobione:
+- Ekran edycji kroków instrukcji dla admina (kroki edytowalne w bazie, UI jeszcze nie ma).
+- Test na żywo (wymaga zastosowania migracji 0084).
+- Testowe kody nie są zakładane w eFitness/PlayMore — kroki aktywacji tylko do przeklikania w Grafiku.
+
+Podsumowanie do tablicy statusu:
+> Vouchery: kod i UI gotowe na dev (kreator, lista, aktywacja, wydruk), migracja 0084 czeka na zastosowanie i test lokalny.
