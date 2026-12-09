@@ -7,7 +7,7 @@
 
 const PRINT_CSS = `
 #voucher-print-sheet { position: relative; width: 210mm; height: 297mm; max-width: 100%; overflow: hidden; background: #fff; }
-#voucher-print-sheet .voucher-scale { width: 300mm; transform: scale(0.7); transform-origin: top left; }
+#voucher-print-sheet .voucher-scale { width: 300mm; zoom: 0.7; }
 #voucher-print-sheet, #voucher-print-sheet * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 @media print {
   @page { size: A4; margin: 0; }
