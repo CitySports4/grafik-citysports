@@ -155,7 +155,7 @@ export function approvalBadge(
 // Typ projektu (migracja 0075) — "marketing" to "Ogólne" (bez dat/osi
 // komunikacji, zwykły worek na zadania/treści bez przypisanego wydarzenia czy
 // kampanii), "event" to jednodniowe/krótkie wydarzenie (Wigilia, Liga
-// Deblowa), "kampania" to coś z zakresem dat (Półkolonie, Styczeń 2027).
+// Deblowa), "kampania" to coś z zakresem dat (np. Styczeń 2027).
 export type ProjectType = "marketing" | "event" | "kampania";
 export const PROJECT_TYPE_LABELS: Record<ProjectType, string> = {
   marketing: "Ogólne",
@@ -226,7 +226,7 @@ export const PLAN_TYPE_LABELS: Record<PlanType, string> = {
   plan: "Plan",
 };
 
-// Projekt (Wigilia, Liga Deblowa, Półkolonie, ...) — zwykły tekst w
+// Projekt (Wigilia, Liga Deblowa, ...) — zwykły tekst w
 // marketing_task.project/marketing_content.project (patrz migracja 0062),
 // NIE klucz obcy do marketing_project (patrz migracja 0063) — lista
 // dostępnych projektów żyje w tamtej tabeli i w UI dociągana jest stamtąd
