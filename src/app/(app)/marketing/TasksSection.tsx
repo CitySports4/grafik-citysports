@@ -170,7 +170,7 @@ export async function TasksSection({
   const horizon = toDateKey(horizonDate);
   const weekMonday = mondayOfWeek(today);
   const weekSunday = toDateKey(new Date(new Date(weekMonday + "T00:00:00").getTime() + 6 * 86400000));
-  const [{ data: tasksRaw }, { data: assigneesRaw }, { data: projectsRaw }] = await Promise.all([
+  const [{ data: tasksRaw }, { data: assigneesRaw }, { data: projectsRaw }, { data: weekContentRaw }] = await Promise.all([
     supabase
       .from("marketing_task")
       .select(
@@ -193,6 +193,14 @@ export async function TasksSection({
     // w Edytuj MUSI dołożyć też projekt już zapisanego zadania, nawet jeśli
     // go zarchiwizowano — patrz renderTask niżej.
     supabase.from("marketing_project").select("id, name, color, type, is_active"),
+    // Pasek tygodnia nie zależy od zadań — idzie równolegle, nie jako dodatkowy
+    // przystanek po ich pobraniu.
+    supabase
+      .from("marketing_content")
+      .select("id, format, platform, status, needs_review, approved, scheduled_date")
+      .eq("platform", "facebook_instagram")
+      .gte("scheduled_date", weekMonday)
+      .lte("scheduled_date", weekSunday),
   ]);
 
   const allProjectsRaw = (projectsRaw ?? []) as (Project & { is_active: boolean })[];
@@ -204,12 +212,6 @@ export async function TasksSection({
 
   // Pasek rytmu tygodnia (pn–nd): czy są wpisy rolka / post / story, ile czeka
   // na akceptację, ile zadań jest po terminie.
-  const { data: weekContentRaw } = await supabase
-    .from("marketing_content")
-    .select("id, format, platform, status, needs_review, approved, scheduled_date")
-    .eq("platform", "facebook_instagram")
-    .gte("scheduled_date", weekMonday)
-    .lte("scheduled_date", weekSunday);
   const weekContent = (weekContentRaw ?? []) as { id: string; format: string; platform: string; status: string; needs_review: boolean; approved: boolean; scheduled_date: string }[];
   const hasWeekFormat = (...formats: string[]) => weekContent.some((c) => formats.includes(c.format) && c.status !== "pomysl");
   const weekAwaiting = weekContent.filter((c) => isApprovalPending(c, today)).length;

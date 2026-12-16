@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { createServerSupabaseClient } from "@/lib/supabase";
 
@@ -84,7 +85,7 @@ export type SessionEmployee = {
   ptBillingCycle: PtBillingCycle | null;
 };
 
-export async function getSessionEmployee(): Promise<SessionEmployee | null> {
+async function loadSessionEmployee(): Promise<SessionEmployee | null> {
   const employeeId = await getSessionEmployeeId();
   if (!employeeId) return null;
 
@@ -106,6 +107,10 @@ export async function getSessionEmployee(): Promise<SessionEmployee | null> {
     ptBillingCycle: data.pt_billing_cycle ?? null,
   };
 }
+
+// cache() = jedno zapytanie do bazy na cały request, nawet gdy layout i strona
+// (oraz requireEmployee) każą sobie pobrać pracownika osobno.
+export const getSessionEmployee = cache(loadSessionEmployee);
 
 // Ktoś, kto ma WYŁĄCZNIE rolę trenera personalnego (żadnej innej) — po
 // zalogowaniu widzi tylko grafik treningów personalnych, bez reszty
